@@ -17,11 +17,11 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 ## Phase 1: the window (3 to 5 days)
 1. Small 400 x 560 window, no default title bar (custom header), docked to the lower-right above the taskbar.
 2. Widget mode (always on bottom) by default; Floating (always on top) switch and Ctrl+Alt+W.
-3. Global hotkey Ctrl+Alt+N to show/hide.
+3. Global hotkey Ctrl+Alt+Q to show/hide.
 4. Tray icon (open, hide, quit), start with Windows, remember size and position.
 5. Expand button: grow to the list + page layout.
 
-**Done when:** you can press Ctrl+Alt+N anywhere and Neotes pops up in the corner.
+**Done when:** you can press Ctrl+Alt+Q anywhere and Neotes pops up in the corner.
 
 ## Phase 2: notes that save themselves (1 week)
 1. Data model in Dexie: `notes` (id, type, title, content, color, pinned, tags, createdAt, updatedAt, deletedAt) and `noteVersions`.

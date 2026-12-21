@@ -19,7 +19,7 @@ npm run tauri dev
 
 The first run takes a few minutes; later runs take seconds. `npm run dev` shows only the screens in a browser, without the desktop window.
 
-- **Ctrl+Alt+N** shows or hides Neotes, **Ctrl+Alt+W** switches between Widget (under other windows) and Floating (on top).
+- **Ctrl+Alt+Q** shows or hides Neotes, **Ctrl+Alt+W** switches between Widget (under other windows) and Floating (on top).
 - The icon near the clock has Open, Hide, Move to corner, Start with Windows and Quit.
 - "Start with Windows" works only in an installed build, so it is greyed out in `tauri dev`.
 

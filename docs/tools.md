@@ -28,7 +28,7 @@ Tauri handles the parts a browser cannot do. You install a plugin and call it fr
 
 | Need | Plugin / feature |
 |---|---|
-| Ctrl+Alt+N and Ctrl+Alt+Space anywhere | `global-shortcut` |
+| Ctrl+Alt+Q and Ctrl+Alt+Space anywhere | `global-shortcut` |
 | Start with Windows | `autostart` |
 | Reminder pop-ups | `notification` |
 | Tray icon | built-in tray API |

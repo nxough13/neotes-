@@ -10,7 +10,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 const AUTOSTART_FLAG: &str = "--autostart";
 
 pub fn run() {
-    let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
+    let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyQ);
     let switch_mode = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
 
     tauri::Builder::default()
@@ -47,7 +47,7 @@ pub fn run() {
             panel::init(handle);
 
             // Another program may already own a hotkey. Neotes still works from the tray.
-            for (shortcut, label) in [(show_hide, "Ctrl+Alt+N"), (switch_mode, "Ctrl+Alt+W")] {
+            for (shortcut, label) in [(show_hide, "Ctrl+Alt+Q"), (switch_mode, "Ctrl+Alt+W")] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
                     eprintln!("could not register {label}: {error}");
                     panel::add_blocked_hotkey(handle, label);

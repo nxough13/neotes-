@@ -41,7 +41,7 @@ export default function App() {
             label={panel.expanded ? "Shrink" : "Expand"}
             onClick={panel.toggleExpanded}
           />
-          <IconButton icon={X} label="Hide (Ctrl+Alt+N)" onClick={panel.hide} />
+          <IconButton icon={X} label="Hide (Ctrl+Alt+Q)" onClick={panel.hide} />
         </header>
 
         <div className="flex min-h-0 flex-1">
@@ -79,7 +79,7 @@ export default function App() {
         <footer className="shrink-0 border-t-2 border-ink px-4 py-2 text-xs">
           {panel.blockedHotkeys.length > 0
             ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
-            : "Ctrl+Alt+N shows or hides Neotes"}
+            : "Ctrl+Alt+Q shows or hides Neotes"}
         </footer>
       </main>
     </div>

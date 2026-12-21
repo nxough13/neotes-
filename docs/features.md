@@ -12,7 +12,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - AI: version 3, free tier only (Gemini first, Groq backup).
 - Sign-in: passwordless (Google, or email one-time code).
 - Formatting: plain text by default, formatting bar on demand (Aa button).
-- Hotkeys: Ctrl+Alt+N (show/hide), Ctrl+Alt+Space (quick capture).
+- Hotkeys: Ctrl+Alt+Q (show/hide), Ctrl+Alt+Space (quick capture).
 - Encryption: version 3.
 - Design: Tiles + Notebook (see designs.md).
 
@@ -21,7 +21,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Small panel docked lower-right (about 400 x 560), Widget mode by default
 - [x] Floating/Widget switch (Ctrl+Alt+W)
 - [ ] Expanded mode (list + page) and full window mode
-- [x] Global hotkey Ctrl+Alt+N to show/hide
+- [x] Global hotkey Ctrl+Alt+Q to show/hide
 - [ ] Tray icon, start with Windows, remembers size/position/open note
 - [ ] Opacity slider, dock to any corner
 
