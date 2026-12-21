@@ -1,0 +1,76 @@
+mod panel;
+mod placement;
+mod tray;
+
+use tauri::{Manager, WindowEvent};
+use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Passed by Windows at sign-in, so Neotes can start quietly under other windows.
+const AUTOSTART_FLAG: &str = "--autostart";
+
+pub fn run() {
+    let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
+    let switch_mode = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
+
+    tauri::Builder::default()
+        // Must be the first plugin: opening Neotes twice shows the running one instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            panel::reveal(app);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![AUTOSTART_FLAG]),
+        ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, shortcut, event| {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if shortcut == &show_hide {
+                        panel::toggle_visible(app);
+                    } else if shortcut == &switch_mode {
+                        panel::toggle_floating(app);
+                    }
+                })
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![
+            panel::panel_state,
+            panel::panel_toggle_floating,
+            panel::panel_toggle_expanded,
+            panel::panel_hide,
+        ])
+        .setup(move |app| {
+            let handle = app.handle();
+            panel::init(handle);
+
+            // Another program may already own a hotkey. Neotes still works from the tray.
+            for (shortcut, label) in [(show_hide, "Ctrl+Alt+N"), (switch_mode, "Ctrl+Alt+W")] {
+                if let Err(error) = app.global_shortcut().register(shortcut) {
+                    eprintln!("could not register {label}: {error}");
+                    panel::add_blocked_hotkey(handle, label);
+                }
+            }
+
+            tray::create(handle)?;
+            let quiet = std::env::args().any(|arg| arg == AUTOSTART_FLAG);
+            panel::open_at_start(handle, quiet);
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let app = window.app_handle();
+            match event {
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => panel::remember_frame(app),
+                WindowEvent::Focused(false) => panel::on_blur(app),
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    panel::hide(app);
+                }
+                _ => {}
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Neotes");
+}

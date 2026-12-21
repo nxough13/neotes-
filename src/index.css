@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/designs.md. */
+@theme {
+  --color-*: initial;
+  --color-surface: #ffffff;
+  --color-ink: #111111;
+  --color-hard-shadow: #111111;
+  --color-paper: #fffbea;
+  --color-rule: #eadfb8;
+  --color-accent: #ff6b4a;
+
+  /* Note types: the same in light and dark, always with on-type text. */
+  --color-on-type: #111111;
+  --color-todo: #ffd43b;
+  --color-words: #9cc9ff;
+  --color-reviewer: #8ce0b8;
+  --color-prompt: #ff9c85;
+  --color-notes: #c9b6ff;
+  --color-blank: #ffffff;
+
+  --font-display: "Space Grotesk Variable", sans-serif;
+  --font-sans: "DM Sans Variable", sans-serif;
+
+  --radius-panel: 18px;
+  --radius-tile: 14px;
+  --radius-button: 10px;
+
+  --shadow-panel: 8px 8px 0 var(--color-hard-shadow);
+  --shadow-button: 4px 4px 0 var(--color-hard-shadow);
+  --shadow-pressed: 2px 2px 0 var(--color-hard-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-surface: #222126;
+    --color-ink: #f4f1ea;
+    --color-hard-shadow: #000000;
+    --color-paper: #2a2822;
+    --color-rule: #3d3a30;
+    --color-accent: #ff7d5e;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* The window itself is see-through, so the panel can have round corners and a hard shadow. */
+body {
+  overflow: hidden;
+  background: transparent;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@utility ruled-paper {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, transparent 39px, var(--color-accent) 39px, var(--color-accent) 41px, transparent 41px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-rule) 31px 32px);
+}
