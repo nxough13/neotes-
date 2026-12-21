@@ -48,6 +48,11 @@ fn answer(mut stream: TcpStream) -> Option<String> {
     let query = sign_in_query(&request);
     let (status, text) = match query {
         Some(_) => ("200 OK", "You can close this page and go back to Neotes."),
+        // Supabase puts the reason after a "#", which browsers keep to themselves.
+        None if request.starts_with("GET / ") => (
+            "200 OK",
+            "This link is too old or was already used. Go back to Neotes and send a new one.",
+        ),
         None => ("404 Not Found", "Nothing here."),
     };
     let page = format!(
@@ -102,6 +107,7 @@ mod tests {
             sign_in_query("GET /?error=x&error_code=otp_expired HTTP/1.1\r\n"),
             Some("error=x&error_code=otp_expired")
         );
+        assert_eq!(sign_in_query("GET / HTTP/1.1\r\n"), None);
         assert_eq!(sign_in_query("GET /favicon.ico HTTP/1.1\r\n"), None);
         assert_eq!(sign_in_query("GET /?x=1 HTTP/1.1\r\n"), None);
         assert_eq!(sign_in_query("POST /?code=1 HTTP/1.1\r\n"), None);
