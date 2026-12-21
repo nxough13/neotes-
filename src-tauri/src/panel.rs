@@ -195,13 +195,16 @@ pub fn panel_toggle_floating(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn panel_toggle_expanded(app: AppHandle) {
+pub fn panel_set_expanded(app: AppHandle, expanded: bool) {
+    if settings(&app).expanded == expanded {
+        return;
+    }
     let Some(window) = window(&app) else { return };
     let Some(before) = frame(&window) else { return };
     {
         let panel = app.state::<Panel>();
         let mut settings = panel.settings.lock().unwrap();
-        settings.expanded = !settings.expanded;
+        settings.expanded = expanded;
     }
     place(&window, Place::Corner(before.right(), before.bottom()));
     save(&app);

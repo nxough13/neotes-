@@ -1,0 +1,41 @@
+import type { Extensions } from "@tiptap/react";
+import { Highlight } from "@tiptap/extension-highlight";
+import { TaskList } from "@tiptap/extension-list";
+import { Placeholder } from "@tiptap/extensions";
+import StarterKit from "@tiptap/starter-kit";
+import type { NoteType } from "../lib/noteTypes";
+import { sectionHints } from "../lib/templates";
+import { ChecklistItem, DoneLast } from "./checklist";
+import { Reviewer } from "./reviewer";
+
+const emptyHints: Partial<Record<NoteType, string>> = {
+  prompt: "Write your prompt",
+  reviewer: "term :: answer",
+};
+
+export function extensionsFor(type: NoteType): Extensions {
+  return [
+    StarterKit.configure({ link: false, trailingNode: false }),
+    Highlight,
+    TaskList,
+    ChecklistItem.configure({ nested: true }),
+    Placeholder.configure({
+      showOnlyCurrent: false,
+      includeChildren: true,
+      placeholder: ({ editor, pos }) => {
+        const { doc } = editor.state;
+        if (pos > doc.content.size) return "";
+        const $pos = doc.resolve(pos);
+        const above = $pos.nodeBefore;
+        if (type === "prompt" && above?.type.name === "heading") {
+          return sectionHints[above.textContent] ?? "";
+        }
+        const untouched = doc.textContent === "";
+        if ($pos.parent.type.name === "taskItem") return untouched ? "Add an item" : "";
+        return untouched && pos === 0 ? (emptyHints[type] ?? "Start writing") : "";
+      },
+    }),
+    ...(type === "todo" || type === "grocery" ? [DoneLast] : []),
+    ...(type === "reviewer" ? [Reviewer] : []),
+  ];
+}

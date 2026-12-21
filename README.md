@@ -31,4 +31,5 @@ Notes are stored on the laptop, inside the app's own web view (IndexedDB), and n
 
 - `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.
 - `src-tauri/src/`: the desktop window (Rust). `panel.rs` is the window, `placement.rs` the docking maths, `tray.rs` the tray icon. Tests: `cargo test` in `src-tauri`.
-- `src/lib/`: storage (`db.ts`), auto save (`autosave.ts`), theme and open tabs. Tests: `npm test`.
+- `src/lib/`: storage (`db.ts`), auto save (`autosave.ts`), templates, theme and open tabs. Tests: `npm test`.
+- `src/editor/`: what the text editor can do beyond plain text (checklists, reviewer lines).

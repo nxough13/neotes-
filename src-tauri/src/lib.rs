@@ -39,7 +39,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             panel::panel_state,
             panel::panel_toggle_floating,
-            panel::panel_toggle_expanded,
+            panel::panel_set_expanded,
             panel::panel_hide,
         ])
         .setup(move |app| {

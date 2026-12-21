@@ -1,40 +1,56 @@
 import { useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { Placeholder } from "@tiptap/extensions";
-import { Highlight } from "@tiptap/extension-highlight";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { CaseSensitive, Pin, Trash2 } from "lucide-react";
+import { AlignLeft, CaseSensitive, ListChecks, Pin, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { saveSoon, useSaveStatus } from "../lib/autosave";
-import { updateNote, type Note } from "../lib/db";
+import { extensionsFor } from "../editor/extensions";
+import { saveNow, saveSoon, useSaveStatus } from "../lib/autosave";
+import { toChecklist, toPlain } from "../lib/convert";
+import { isUntouched, updateNote, type Note } from "../lib/db";
 import { noteTypes } from "../lib/noteTypes";
 import { FormatBar } from "./FormatBar";
 import { IconButton } from "./IconButton";
-
-const extensions = [
-  StarterKit.configure({ link: false }),
-  Highlight,
-  TaskList,
-  TaskItem.configure({ nested: true }),
-  Placeholder.configure({ placeholder: "Start writing" }),
-];
+import { TypeBar } from "./TypeBar";
 
 const statusText = { saved: "Saved", saving: "Saving", error: "Not saved, will try again" };
 
 type Props = { note: Note; grow: boolean; onDelete: (note: Note) => void };
 
-/** Give it `key={note.id}`: the text is read once, then the editor is the newest copy. */
+/**
+ * Give it a key with the note's id and type: the text is read once, then the editor is the
+ * newest copy.
+ */
 export function NotePage({ note, grow, onDelete }: Props) {
   const [title, setTitle] = useState(note.title);
   const [showFormat, setShowFormat] = useState(false);
   const status = useSaveStatus();
   const editor = useEditor({
-    extensions,
+    extensions: extensionsFor(note.type),
     content: note.content,
     editorProps: { attributes: { "aria-label": "Note text" } },
     onUpdate: ({ editor }) => saveSoon(note.id, { content: editor.getJSON() }),
   });
+
+  const convert = async () => {
+    await saveNow();
+    const content = editor.getJSON();
+    await updateNote(
+      note.id,
+      note.type === "todo"
+        ? { type: "note", content: toPlain(content) }
+        : { type: "todo", content: toChecklist(content) },
+    );
+  };
+
+  /** From the title into the first empty line, past any template heading. */
+  const startWriting = () => {
+    let target: number | undefined;
+    editor.state.doc.descendants((node, pos) => {
+      if (target === undefined && node.type.name === "paragraph" && node.content.size === 0) {
+        target = pos + 1;
+      }
+    });
+    editor.commands.focus(target ?? "start");
+  };
 
   return (
     <div className="relative h-full">
@@ -59,6 +75,13 @@ export function NotePage({ note, grow, onDelete }: Props) {
               />
               {statusText[status]}
             </p>
+            {(note.type === "note" || note.type === "blank" || note.type === "todo") && (
+              <IconButton
+                icon={note.type === "todo" ? AlignLeft : ListChecks}
+                label={note.type === "todo" ? "Turn into plain note" : "Turn into checklist"}
+                onClick={() => void convert()}
+              />
+            )}
             <IconButton
               icon={CaseSensitive}
               label={showFormat ? "Hide formatting" : "Show formatting"}
@@ -73,6 +96,7 @@ export function NotePage({ note, grow, onDelete }: Props) {
             />
             <IconButton icon={Trash2} label="Move to Trash" onClick={() => onDelete(note)} />
           </div>
+          <TypeBar note={note} editor={editor} />
           <AnimatePresence initial={false}>
             {showFormat && (
               <motion.div
@@ -95,7 +119,7 @@ export function NotePage({ note, grow, onDelete }: Props) {
               aria-label="Title"
               placeholder="Title"
               value={title}
-              autoFocus={!note.title && !note.content}
+              autoFocus={isUntouched(note)}
               onChange={(event) => {
                 setTitle(event.target.value);
                 saveSoon(note.id, { title: event.target.value });
@@ -103,12 +127,12 @@ export function NotePage({ note, grow, onDelete }: Props) {
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                   event.preventDefault();
-                  editor.commands.focus("start");
+                  startWriting();
                 }
               }}
               className="h-8 w-full shrink-0 bg-transparent font-display text-2xl font-bold outline-none placeholder:text-ink placeholder:opacity-60"
             />
-            <EditorContent editor={editor} className="note-body flex flex-1 flex-col" />
+            <EditorContent editor={editor} data-type={note.type} className="note-body flex flex-1 flex-col" />
           </div>
         </div>
       </motion.div>

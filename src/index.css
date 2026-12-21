@@ -18,6 +18,7 @@
   --color-prompt: #ff9c85;
   --color-notes: #c9b6ff;
   --color-blank: #ffffff;
+  --color-white: #ffffff;
 
   --font-display: "Space Grotesk Variable", sans-serif;
   --font-sans: "DM Sans Variable", sans-serif;
@@ -25,6 +26,7 @@
   --radius-panel: 18px;
   --radius-tile: 14px;
   --radius-button: 10px;
+  --radius-chip: 6px;
 
   --shadow-panel: 8px 8px 0 var(--color-hard-shadow);
   --shadow-button: 4px 4px 0 var(--color-hard-shadow);
@@ -107,7 +109,7 @@ body {
     padding: 0 3px;
   }
 
-  p.is-editor-empty:first-child::before {
+  .is-empty::before {
     content: attr(data-placeholder);
     float: left;
     height: 0;
@@ -117,7 +119,8 @@ body {
 
   ul[data-type="taskList"] li {
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    column-gap: 10px;
 
     > label {
       display: flex;
@@ -134,6 +137,44 @@ body {
       text-decoration: line-through;
       opacity: 0.65;
     }
+  }
+
+  .grip {
+    display: grid;
+    width: 20px;
+    height: 32px;
+    place-items: center;
+    cursor: grab;
+    touch-action: none;
+    opacity: 0;
+  }
+
+  li:hover > .grip {
+    opacity: 0.7;
+  }
+
+  .quantity {
+    display: none;
+    width: 64px;
+    height: 26px;
+    margin-top: 3px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 6px;
+    background: var(--color-surface);
+    padding: 0 6px;
+    font-size: 14px;
+  }
+
+  .term {
+    font-weight: 700;
+  }
+
+  .covered {
+    border-radius: 4px;
+    background: var(--color-reviewer);
+    color: transparent;
+    cursor: pointer;
+    user-select: none;
   }
 
   input[type="checkbox"] {
@@ -154,6 +195,24 @@ body {
       animation: tick 180ms ease-out;
     }
   }
+}
+
+.note-body[data-type="grocery"] .quantity {
+  display: block;
+}
+
+/* Ticked items sit below the rest of their list, under a small label. */
+.note-body:is([data-type="todo"], [data-type="grocery"])
+  li:is([data-checked="false"] + [data-checked="true"], .tiptap > ul > :first-child[data-checked="true"])::before {
+  content: "Done";
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.dragging * {
+  cursor: grabbing !important;
 }
 
 @keyframes tick {

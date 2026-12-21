@@ -1,19 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeft, Layers2, Maximize2, Minimize2, Moon, Pin, Sun, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
+import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
 import { Tabs } from "./components/Tabs";
 import { saveNow } from "./lib/autosave";
 import { createNote, db, updateNote, type Note } from "./lib/db";
-import { countWords } from "./lib/noteText";
+import { countPairs, countTasks, countWords, toText } from "./lib/noteText";
 import { useOpenNotes } from "./lib/openNotes";
 import { usePanel } from "./lib/panel";
 import { useTheme } from "./lib/theme";
 
 const UNDO_MS = 10_000;
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function summary({ type, content }: Note): string {
+  if (type === "todo" || type === "grocery") {
+    const { total, done } = countTasks(content);
+    return plural(total - done, "item") + " left";
+  }
+  if (type === "reviewer") return plural(countPairs(content), "term");
+  if (type === "prompt") {
+    const { length } = toText(content);
+    // About four characters per token is the usual rule of thumb for English.
+    return `${plural(countWords(content), "word")}, ${plural(length, "character")}, about ${plural(Math.ceil(length / 4), "token")}`;
+  }
+  return plural(countWords(content), "word");
+}
 
 export default function App() {
   const notes = useLiveQuery(() => db.notes.toArray());
@@ -25,6 +42,7 @@ function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
   const { theme, toggleTheme } = useTheme();
   const { tabs, active, openNote, goHome, closeTab } = useOpenNotes(notes);
+  const [choosing, setChoosing] = useState(false);
   const [trashed, setTrashed] = useState<Note | null>(null);
 
   useEffect(() => {
@@ -42,6 +60,8 @@ function Neotes({ notes }: { notes: Note[] }) {
     lastPosition.current = position;
   }, [position]);
 
+  const closeSheet = useCallback(() => setChoosing(false), []);
+
   const moveToTrash = async (note: Note) => {
     await saveNow();
     await updateNote(note.id, { deletedAt: Date.now() });
@@ -49,15 +69,31 @@ function Neotes({ notes }: { notes: Note[] }) {
     setTrashed(note);
   };
 
+  // Prompts need room, so opening one expands the window and leaving it shrinks it back.
+  const lastActive = useRef(active?.id);
+  const expandedForPrompt = useRef(false);
+  useEffect(() => {
+    if (active?.id === lastActive.current) return;
+    lastActive.current = active?.id;
+    if (active?.type === "prompt") {
+      if (!panel.expanded) {
+        expandedForPrompt.current = true;
+        panel.setExpanded(true);
+      }
+    } else if (expandedForPrompt.current) {
+      expandedForPrompt.current = false;
+      panel.setExpanded(false);
+    }
+  });
+
   const noteCount = notes.filter((note) => !note.deletedAt).length;
-  const words = active ? countWords(active.content) : 0;
   const home = (
     <Home
       notes={notes}
       activeId={active?.id ?? null}
       grow={!panel.expanded}
       onOpen={openNote}
-      onNew={() => void createNote("note").then(openNote)}
+      onNew={() => setChoosing(true)}
     />
   );
 
@@ -86,13 +122,16 @@ function Neotes({ notes }: { notes: Note[] }) {
           <IconButton
             icon={panel.expanded ? Minimize2 : Maximize2}
             label={panel.expanded ? "Shrink" : "Expand"}
-            onClick={panel.toggleExpanded}
+            onClick={() => {
+              expandedForPrompt.current = false;
+              panel.setExpanded(!panel.expanded);
+            }}
           />
           <IconButton icon={X} label="Hide (Ctrl+Alt+Q)" onClick={panel.hide} />
         </header>
 
         <LayoutGroup>
-          <div className="flex min-h-0 flex-1">
+          <div inert={choosing} className="flex min-h-0 flex-1">
             {(panel.expanded || !active) && (
               <section
                 aria-label="Notes"
@@ -111,7 +150,12 @@ function Neotes({ notes }: { notes: Note[] }) {
                   transition={{ duration: 0.18 }}
                   className="min-h-0 flex-1"
                 >
-                  <NotePage note={active} grow={!panel.expanded} onDelete={(note) => void moveToTrash(note)} />
+                  <NotePage
+                    key={active.type}
+                    note={active} 
+                    grow={!panel.expanded}
+                    onDelete={(note) => void moveToTrash(note)}
+                  />
                 </motion.div>
               </section>
             ) : (
@@ -123,6 +167,18 @@ function Neotes({ notes }: { notes: Note[] }) {
             )}
           </div>
         </LayoutGroup>
+
+        <AnimatePresence>
+          {choosing && (
+            <NewNoteSheet
+              onClose={closeSheet}
+              onCreate={(type, template) => {
+                setChoosing(false);
+                void createNote(type, template).then(openNote);
+              }}
+            />
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {trashed && (
@@ -148,11 +204,9 @@ function Neotes({ notes }: { notes: Note[] }) {
           )}
         </AnimatePresence>
 
-        <footer className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs">
+        <footer inert={choosing} className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs">
           <span className="shrink-0">
-            {active
-              ? `${words} ${words === 1 ? "word" : "words"}`
-              : `${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
+            {active ? summary(active) : plural(noteCount, "note")}
           </span>
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0

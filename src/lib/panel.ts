@@ -29,15 +29,20 @@ export function usePanel() {
     };
   }, []);
 
-  const run = (command: string, inBrowser: (state: PanelState) => PanelState) => {
-    if (isTauri()) invoke(command).catch(console.error);
+  const run = (
+    command: string,
+    inBrowser: (state: PanelState) => PanelState,
+    args?: Record<string, unknown>,
+  ) => {
+    if (isTauri()) invoke(command, args).catch(console.error);
     else setState(inBrowser);
   };
 
   return {
     ...state,
     toggleFloating: () => run("panel_toggle_floating", (s) => ({ ...s, floating: !s.floating })),
-    toggleExpanded: () => run("panel_toggle_expanded", (s) => ({ ...s, expanded: !s.expanded })),
+    setExpanded: (expanded: boolean) =>
+      run("panel_set_expanded", (s) => ({ ...s, expanded }), { expanded }),
     hide: () => run("panel_hide", (s) => s),
   };
 }

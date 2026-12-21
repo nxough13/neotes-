@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Pin, Plus, RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
 import { updateNote, type Note } from "../lib/db";
-import { noteLines } from "../lib/noteText";
+import { examCountdown } from "../lib/dates";
+import { countTasks, noteLines } from "../lib/noteText";
 import { noteTypes } from "../lib/noteTypes";
 
 type Filter = { name: string; empty: string; shows: (note: Note) => boolean };
@@ -86,6 +87,7 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
   const type = noteTypes[note.type];
   const lines = noteLines(note.content).slice(0, 3);
   const inTrash = Boolean(note.deletedAt);
+  const tasks = note.type === "todo" || note.type === "grocery" ? countTasks(note.content) : null;
 
   return (
     <div className="relative h-full min-h-28 text-on-type">
@@ -101,9 +103,17 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
         onClick={() => onOpen(note.id)}
         className="relative flex size-full flex-col justify-start rounded-tile p-3 text-left"
       >
-        <span className="flex items-center gap-1 text-xs font-medium uppercase">
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase">
           {type.label}
-          {note.pinned && <Pin size={12} strokeWidth={2.4} aria-label="Pinned" className="ml-auto" />}
+          {tasks && tasks.total > 0 && (
+            <span className="normal-case">
+              {tasks.done} of {tasks.total}
+            </span>
+          )}
+          {note.type === "reviewer" && note.examDate && (
+            <span className="truncate normal-case">Exam {examCountdown(note.examDate).toLowerCase()}</span>
+          )}
+          {note.pinned && <Pin size={12} strokeWidth={2.4} aria-label="Pinned" className="ml-auto shrink-0" />}
         </span>
         <span className="line-clamp-2 font-display leading-tight font-bold wrap-anywhere">
           {note.title || "Untitled"}

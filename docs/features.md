@@ -28,26 +28,26 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 
 **Notes**
 - [x] Home tile grid with filter chips
-- [ ] "+" flow: pick a type, then a template
-- [ ] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Blank (Word lookup in v2)
-- [ ] Built-in templates per type
+- [x] "+" flow: pick a type, then a template
+- [x] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Blank (Word lookup in v2)
+- [x] Built-in templates per type
 - [x] Notebook page with section tabs for open notes
 - [x] Plain text by default, Aa formatting bar (bold, italic, underline, strike, heading, bullets, checklist, highlight)
-- [ ] Typing shortcuts: `[ ]` makes a checkbox, `-` makes a bullet
-- [ ] Change a plain note into a checklist and back
+- [x] Typing shortcuts: `[ ]` makes a checkbox, `-` makes a bullet
+- [x] Change a plain note into a checklist and back
 
 **To-do and grocery**
-- [ ] Checkboxes, sub-tasks (Tab), drag to reorder
-- [ ] Done items move to a Done section, "3 of 7 done" progress
-- [ ] Uncheck all; grocery quantities and store sections
+- [x] Checkboxes, sub-tasks (Tab), drag to reorder
+- [x] Done items move to a Done section, "3 of 7 done" progress
+- [x] Uncheck all; grocery quantities and store sections
 
 **Prompt drafts**
-- [ ] Roomy editor (auto expands), word/character/token counts
-- [ ] One-click Copy (Ctrl+Shift+C), structured prompt template
+- [x] Roomy editor (auto expands), word/character/token counts
+- [x] One-click Copy (Ctrl+Shift+C), structured prompt template
 
 **Reviewer**
-- [ ] `term :: answer` pairs, topic headings, subject tag, exam date
-- [ ] Hide answers toggle
+- [x] `term :: answer` pairs, topic headings, exam date (subject tag comes with #tags in Phase 4)
+- [x] Hide answers toggle
 
 **Saving and organizing**
 - [x] Auto save as you type, Saved/Saving status dot, crash safe
