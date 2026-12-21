@@ -18,10 +18,10 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 
 ## Version 1: a better Notepad on the laptop
 **Window**
-- [ ] Small panel docked lower-right (about 400 x 560), Widget mode by default
-- [ ] Floating/Widget switch (Ctrl+Alt+W)
+- [x] Small panel docked lower-right (about 400 x 560), Widget mode by default
+- [x] Floating/Widget switch (Ctrl+Alt+W)
 - [ ] Expanded mode (list + page) and full window mode
-- [ ] Global hotkey Ctrl+Alt+N to show/hide
+- [x] Global hotkey Ctrl+Alt+N to show/hide
 - [ ] Tray icon, start with Windows, remembers size/position/open note
 - [ ] Opacity slider, dock to any corner
 

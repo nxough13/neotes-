@@ -7,3 +7,23 @@ Planning docs live in [`docs/`](docs/):
 - [plan.md](docs/plan.md): build phases
 - [tools.md](docs/tools.md): tech stack
 - [designs.md](docs/designs.md): chosen look (Tiles + Notebook)
+
+## Run it
+
+Needs Node.js, Rust and the Microsoft C++ Build Tools (see [tools.md](docs/tools.md)).
+
+```
+npm install
+npm run tauri dev
+```
+
+The first run takes a few minutes; later runs take seconds. `npm run dev` shows only the screens in a browser, without the desktop window.
+
+- **Ctrl+Alt+N** shows or hides Neotes, **Ctrl+Alt+W** switches between Widget (under other windows) and Floating (on top).
+- The icon near the clock has Open, Hide, Move to corner, Start with Windows and Quit.
+- "Start with Windows" works only in an installed build, so it is greyed out in `tauri dev`.
+
+## Where things are
+
+- `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.
+- `src-tauri/src/`: the desktop window (Rust). `panel.rs` is the window, `placement.rs` the docking maths, `tray.rs` the tray icon. Tests: `cargo test` in `src-tauri`.
