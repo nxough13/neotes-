@@ -23,7 +23,12 @@ The first run takes a few minutes; later runs take seconds. `npm run dev` shows 
 - The icon near the clock has Open, Hide, Move to corner, Start with Windows and Quit.
 - "Start with Windows" works only in an installed build, so it is greyed out in `tauri dev`.
 
+## Where notes are kept
+
+Notes are stored on the laptop, inside the app's own web view (IndexedDB), and nowhere else until sync arrives. `npm run tauri dev` and the installed app keep **separate** notes, so notes written in one do not show in the other.
+
 ## Where things are
 
 - `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.
 - `src-tauri/src/`: the desktop window (Rust). `panel.rs` is the window, `placement.rs` the docking maths, `tray.rs` the tray icon. Tests: `cargo test` in `src-tauri`.
+- `src/lib/`: storage (`db.ts`), auto save (`autosave.ts`), theme and open tabs. Tests: `npm test`.

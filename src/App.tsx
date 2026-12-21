@@ -1,28 +1,75 @@
-import { Layers2, Maximize2, Minimize2, Pin, X } from "lucide-react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { ArrowLeft, Layers2, Maximize2, Minimize2, Moon, Pin, Sun, X } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
+import { NotePage } from "./components/NotePage";
+import { Tabs } from "./components/Tabs";
+import { saveNow } from "./lib/autosave";
+import { createNote, db, updateNote, type Note } from "./lib/db";
+import { countWords } from "./lib/noteText";
+import { useOpenNotes } from "./lib/openNotes";
 import { usePanel } from "./lib/panel";
+import { useTheme } from "./lib/theme";
 
-const noteTypes = [
-  { name: "To-do", hint: "Checklists and groceries", color: "bg-todo" },
-  { name: "Notes", hint: "Anything on your mind", color: "bg-notes" },
-  { name: "Words", hint: "Meanings you looked up", color: "bg-words" },
-  { name: "Reviewer", hint: "Terms and answers", color: "bg-reviewer" },
-  { name: "Prompts", hint: "Drafts for AI chats", color: "bg-prompt" },
-  { name: "Blank", hint: "An empty page", color: "bg-blank" },
-];
+const UNDO_MS = 10_000;
 
 export default function App() {
+  const notes = useLiveQuery(() => db.notes.toArray());
+  // Wait for the notes, so a remembered open note does not flash the home screen first.
+  return notes && <Neotes notes={notes} />;
+}
+
+function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
+  const { theme, toggleTheme } = useTheme();
+  const { tabs, active, openNote, goHome, closeTab } = useOpenNotes(notes);
+  const [trashed, setTrashed] = useState<Note | null>(null);
+
+  useEffect(() => {
+    if (!trashed) return;
+    const timer = setTimeout(() => setTrashed(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [trashed]);
+
+  // Tabs slide the way you move along them, like turning a page.
+  const position = tabs.findIndex((note) => note.id === active?.id);
+  const lastPosition = useRef(position);
+  const slideFrom = position >= lastPosition.current ? 32 : -32;
+  const switchedTab = position >= 0 && lastPosition.current >= 0 && position !== lastPosition.current;
+  useEffect(() => {
+    lastPosition.current = position;
+  }, [position]);
+
+  const moveToTrash = async (note: Note) => {
+    await saveNow();
+    await updateNote(note.id, { deletedAt: Date.now() });
+    closeTab(note.id);
+    setTrashed(note);
+  };
+
+  const noteCount = notes.filter((note) => !note.deletedAt).length;
+  const words = active ? countWords(active.content) : 0;
+  const home = (
+    <Home
+      notes={notes}
+      activeId={active?.id ?? null}
+      grow={!panel.expanded}
+      onOpen={openNote}
+      onNew={() => void createNote("note").then(openNote)}
+    />
+  );
 
   return (
     // The right and bottom padding leave room for the panel's hard shadow.
     <div className="h-full pr-2 pb-2">
-      <main className="flex h-full flex-col overflow-hidden rounded-panel border-[2.5px] border-ink bg-surface shadow-panel">
+      <main className="relative flex h-full flex-col overflow-hidden rounded-panel border-[2.5px] border-ink bg-surface shadow-panel">
         <header
           data-tauri-drag-region
           className="flex shrink-0 cursor-grab items-center gap-2 border-b-2 border-ink px-4 py-3"
         >
+          {active && !panel.expanded && <IconButton icon={ArrowLeft} label="All notes" onClick={goHome} />}
           <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
             neotes<span className="text-accent">.</span>
           </h1>
@@ -44,42 +91,83 @@ export default function App() {
           <IconButton icon={X} label="Hide (Ctrl+Alt+Q)" onClick={panel.hide} />
         </header>
 
-        <div className="flex min-h-0 flex-1">
-          <section
-            aria-label="Note types"
-            className={`overflow-y-auto p-4 ${panel.expanded ? "w-80 shrink-0 border-r-2 border-ink" : "flex-1"}`}
-          >
-            <p className="mb-3 text-sm">Your notes will live here as tiles, one color per type.</p>
-            <ul className="grid grid-cols-2 gap-3">
-              {noteTypes.map((type) => (
-                <li
-                  key={type.name}
-                  className={`min-h-24 rounded-tile border-2 border-ink p-3 text-on-type ${type.color}`}
+        <LayoutGroup>
+          <div className="flex min-h-0 flex-1">
+            {(panel.expanded || !active) && (
+              <section
+                aria-label="Notes"
+                className={panel.expanded ? "w-80 shrink-0 border-r-2 border-ink" : "min-w-0 flex-1"}
+              >
+                {home}
+              </section>
+            )}
+            {active ? (
+              <section aria-label="Open note" className="flex min-w-0 flex-1 flex-col">
+                <Tabs tabs={tabs} activeId={active.id} onOpen={openNote} onClose={closeTab} />
+                <motion.div
+                  key={active.id}
+                  initial={switchedTab ? { x: slideFrom } : false}
+                  animate={{ x: 0 }}
+                  transition={{ duration: 0.18 }}
+                  className="min-h-0 flex-1"
                 >
-                  <h2 className="font-display font-bold">{type.name}</h2>
-                  <p className="text-sm leading-snug">{type.hint}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
+                  <NotePage note={active} grow={!panel.expanded} onDelete={(note) => void moveToTrash(note)} />
+                </motion.div>
+              </section>
+            ) : (
+              panel.expanded && (
+                <section aria-label="Open note" className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14">
+                  <p className="leading-8">Open a note, or press + to write one.</p>
+                </section>
+              )
+            )}
+          </div>
+        </LayoutGroup>
 
-          {panel.expanded && (
-            <motion.section
-              aria-label="Open note"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="ruled-paper min-w-0 flex-1 overflow-y-auto pt-8 pr-6 pl-14"
+        <AnimatePresence>
+          {trashed && (
+            <motion.div
+              role="status"
+              initial={{ y: 24, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 24, opacity: 0 }}
+              className="absolute bottom-16 left-4 flex max-w-58 items-center gap-3 rounded-button border-2 border-ink bg-surface py-1.5 pr-1.5 pl-3 text-sm shadow-button"
             >
-              <h2 className="font-display text-2xl leading-8 font-bold">No note open</h2>
-              <p className="leading-8">An open note will show here, on its own page.</p>
-            </motion.section>
+              <span className="truncate">{trashed.title || "Untitled"} moved to Trash</span>
+              <button
+                type="button"
+                onClick={() => {
+                  void updateNote(trashed.id, { deletedAt: null }).then(() => openNote(trashed.id));
+                  setTrashed(null);
+                }}
+                className="h-9 shrink-0 rounded-button border-2 border-ink bg-todo px-3 font-bold text-on-type"
+              >
+                Undo
+              </button>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
 
-        <footer className="shrink-0 border-t-2 border-ink px-4 py-2 text-xs">
-          {panel.blockedHotkeys.length > 0
-            ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
-            : "Ctrl+Alt+Q shows or hides Neotes"}
+        <footer className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs">
+          <span className="shrink-0">
+            {active
+              ? `${words} ${words === 1 ? "word" : "words"}`
+              : `${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
+          </span>
+          <span className="ml-auto text-right">
+            {panel.blockedHotkeys.length > 0
+              ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
+              : "Ctrl+Alt+Q shows or hides Neotes"}
+          </span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light" : "Switch to dark"}
+            title={theme === "dark" ? "Switch to light" : "Switch to dark"}
+            className="grid size-9 shrink-0 place-items-center rounded-button"
+          >
+            {theme === "dark" ? <Sun size={18} strokeWidth={2.4} /> : <Moon size={18} strokeWidth={2.4} />}
+          </button>
         </footer>
       </main>
     </div>

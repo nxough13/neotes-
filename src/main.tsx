@@ -5,6 +5,12 @@ import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/dm-sans";
 import "./index.css";
 import App from "./App";
+import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
+
+saveOnLeave();
+await rescueUnsaved().catch(console.error);
+// Asks Windows' web view not to clear the notes when the disk is nearly full.
+void navigator.storage?.persist?.();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

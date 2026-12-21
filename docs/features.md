@@ -14,6 +14,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - Formatting: plain text by default, formatting bar on demand (Aa button).
 - Hotkeys: Ctrl+Alt+Q (show/hide), Ctrl+Alt+Space (quick capture).
 - Encryption: version 3.
+- Theme: dark by default.
 - Design: Tiles + Notebook (see designs.md).
 
 ## Version 1: a better Notepad on the laptop
@@ -26,12 +27,12 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] Opacity slider, dock to any corner
 
 **Notes**
-- [ ] Home tile grid with filter chips
+- [x] Home tile grid with filter chips
 - [ ] "+" flow: pick a type, then a template
 - [ ] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Blank (Word lookup in v2)
 - [ ] Built-in templates per type
-- [ ] Notebook page with section tabs for open notes
-- [ ] Plain text by default, Aa formatting bar (bold, italic, underline, strike, heading, bullets, checklist, highlight)
+- [x] Notebook page with section tabs for open notes
+- [x] Plain text by default, Aa formatting bar (bold, italic, underline, strike, heading, bullets, checklist, highlight)
 - [ ] Typing shortcuts: `[ ]` makes a checkbox, `-` makes a bullet
 - [ ] Change a plain note into a checklist and back
 
@@ -49,7 +50,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] Hide answers toggle
 
 **Saving and organizing**
-- [ ] Auto save as you type, Saved/Saving status dot, crash safe
+- [x] Auto save as you type, Saved/Saving status dot, crash safe
 - [ ] Note history (30 days)
 - [ ] Search open note (Ctrl+F) and everything (Ctrl+K)
 - [ ] Pin, 8 colors, #tags, sort options
@@ -57,7 +58,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] Export to .txt and .md
 
 **Look and feel**
-- [ ] Light, Dark, Follow system
+- [ ] Light, Dark, Follow system (dark by default; light/dark button done, Follow system in Phase 4)
 - [ ] Smooth animations (tile to page, sheet, ticks), reduced-motion support
 - [ ] Keyboard shortcuts for everything
 
