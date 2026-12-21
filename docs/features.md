@@ -21,10 +21,11 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 **Window**
 - [x] Small panel docked lower-right (about 400 x 560), Widget mode by default
 - [x] Floating/Widget switch (Ctrl+Alt+W)
-- [ ] Expanded mode (list + page) and full window mode
+- [x] Expanded mode (list + page)
+- [ ] Full window mode (not built, expanded mode covers it for now)
 - [x] Global hotkey Ctrl+Alt+Q to show/hide
-- [ ] Tray icon, start with Windows, remembers size/position/open note
-- [ ] Opacity slider, dock to any corner
+- [x] Tray icon, start with Windows, remembers size/position/open note
+- [x] Opacity slider, dock to any corner
 
 **Notes**
 - [x] Home tile grid with filter chips
@@ -46,21 +47,21 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] One-click Copy (Ctrl+Shift+C), structured prompt template
 
 **Reviewer**
-- [x] `term :: answer` pairs, topic headings, exam date (subject tag comes with #tags in Phase 4)
+- [x] `term :: answer` pairs, topic headings, exam date (use a #tag for the subject)
 - [x] Hide answers toggle
 
 **Saving and organizing**
 - [x] Auto save as you type, Saved/Saving status dot, crash safe
-- [ ] Note history (30 days)
-- [ ] Search open note (Ctrl+F) and everything (Ctrl+K)
-- [ ] Pin, 8 colors, #tags, sort options
-- [ ] Trash with 10-second Undo, 30-day trash
-- [ ] Export to .txt and .md
+- [x] Note history (30 days)
+- [x] Search open note (Ctrl+F) and everything (Ctrl+K)
+- [x] Pin, 8 colors, #tags, sort options
+- [x] Trash with 10-second Undo, 30-day trash
+- [x] Export to .txt and .md
 
 **Look and feel**
-- [ ] Light, Dark, Follow system (dark by default; light/dark button done, Follow system in Phase 4)
-- [ ] Smooth animations (tile to page, sheet, ticks), reduced-motion support
-- [ ] Keyboard shortcuts for everything
+- [x] Light, Dark, Follow Windows (dark by default)
+- [x] Smooth animations (tile to page, sheet, ticks), reduced-motion support
+- [x] Keyboard shortcuts (the list is in Settings, Ctrl+,)
 
 ## Version 2: phone, reminders and smart features
 - [ ] Passwordless account and sync via Supabase, conflict handling (keep both)

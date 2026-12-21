@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import type { NoteType } from "../lib/noteTypes";
 import { sectionHints } from "../lib/templates";
 import { ChecklistItem, DoneLast } from "./checklist";
+import { Find, Tags } from "./find";
 import { Reviewer } from "./reviewer";
 import { SectionTab } from "./sectionTab";
 
@@ -37,6 +38,8 @@ export function extensionsFor(type: NoteType, focusTitle = () => {}): Extensions
         return untouched && pos === 0 ? (emptyHints[type] ?? "Start writing") : "";
       },
     }),
+    Find,
+    Tags,
     SectionTab.configure({ onBeforeFirst: focusTitle }),
     ...(type === "todo" || type === "grocery" ? [DoneLast] : []),
     ...(type === "reviewer" ? [Reviewer] : []),

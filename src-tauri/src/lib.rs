@@ -1,3 +1,4 @@
+mod export;
 mod panel;
 mod placement;
 mod tray;
@@ -36,11 +37,16 @@ pub fn run() {
                 })
                 .build(),
         )
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             panel::panel_state,
             panel::panel_toggle_floating,
             panel::panel_set_expanded,
             panel::panel_hide,
+            panel::panel_dock,
+            tray::autostart_state,
+            tray::autostart_set,
+            export::export_note,
         ])
         .setup(move |app| {
             let handle = app.handle();

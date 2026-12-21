@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import type { Note } from "../lib/db";
-import { noteTypes } from "../lib/noteTypes";
+import { colorOf } from "../lib/noteTypes";
 
 type Props = {
   tabs: Note[];
@@ -22,7 +22,7 @@ export function Tabs({ tabs, activeId, onOpen, onClose }: Props) {
         return (
           <div
             key={note.id}
-            className={`flex max-w-40 min-w-20 items-center rounded-t-button border-2 border-b-0 border-ink text-on-type ${noteTypes[note.type].color} ${
+            className={`flex max-w-40 min-w-20 items-center rounded-t-button border-2 border-b-0 border-ink text-on-type ${colorOf(note)} ${
               active ? "h-10" : "h-9 opacity-80"
             }`}
           >

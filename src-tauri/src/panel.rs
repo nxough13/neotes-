@@ -1,11 +1,18 @@
 //! The Neotes window: where it sits, how big it is, and whether it is under or over other windows.
 
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
-use crate::placement::{Rect, fit, from_corner};
+use crate::placement::{Corner, Rect, dock as dock_rect, fit, resize};
 
 /// Sizes are in logical pixels, so they look the same on every display scale.
 const COMPACT: (f64, f64) = (400.0, 560.0);
@@ -18,6 +25,7 @@ const DOCK_MARGIN: f64 = 12.0;
 struct Settings {
     floating: bool,
     expanded: bool,
+    corner: Corner,
     position: Option<(i32, i32)>,
     compact_size: Option<(f64, f64)>,
     expanded_size: Option<(f64, f64)>,
@@ -36,6 +44,8 @@ impl Settings {
 struct Panel {
     settings: Mutex<Settings>,
     blocked_hotkeys: Mutex<Vec<String>>,
+    /// Set while a dialog of ours is open, so Widget mode does not send both to the back.
+    dialog_open: AtomicBool,
 }
 
 /// What the React side needs to draw the header buttons.
@@ -44,6 +54,7 @@ struct Panel {
 pub struct PanelState {
     floating: bool,
     expanded: bool,
+    corner: Corner,
     blocked_hotkeys: Vec<String>,
 }
 
@@ -51,8 +62,8 @@ enum Place {
     /// Where it was last time, or docked if there is no last time.
     Saved,
     Docked,
-    /// Keep this lower-right corner in place.
-    Corner(i32, i32),
+    /// It was here and is changing size, so keep the nearest corner still.
+    Resized(Rect),
 }
 
 pub fn init(app: &AppHandle) {
@@ -63,6 +74,7 @@ pub fn init(app: &AppHandle) {
     app.manage(Panel {
         settings: Mutex::new(settings),
         blocked_hotkeys: Mutex::new(Vec::new()),
+        dialog_open: AtomicBool::new(false),
     });
 }
 
@@ -144,8 +156,18 @@ pub fn on_blur(app: &AppHandle) {
     save(app);
     let Some(window) = window(app) else { return };
     // Focus moving between the window and its own web page also reports a blur.
-    if !settings(app).floating && !in_use(&window) {
+    let dialog_open = app.state::<Panel>().dialog_open.load(Ordering::Relaxed);
+    if !settings(app).floating && !dialog_open && !in_use(&window) {
         let _ = window.set_always_on_bottom(true);
+    }
+}
+
+pub fn set_dialog_open(app: &AppHandle, open: bool) {
+    app.state::<Panel>()
+        .dialog_open
+        .store(open, Ordering::Relaxed);
+    if !open {
+        on_blur(app);
     }
 }
 
@@ -206,7 +228,7 @@ pub fn panel_set_expanded(app: AppHandle, expanded: bool) {
         let mut settings = panel.settings.lock().unwrap();
         settings.expanded = expanded;
     }
-    place(&window, Place::Corner(before.right(), before.bottom()));
+    place(&window, Place::Resized(before));
     save(&app);
     let _ = app.emit("panel-state", state(&app));
 }
@@ -214,6 +236,16 @@ pub fn panel_set_expanded(app: AppHandle, expanded: bool) {
 #[tauri::command]
 pub fn panel_hide(app: AppHandle) {
     hide(&app);
+}
+
+#[tauri::command]
+pub fn panel_dock(app: AppHandle, corner: Corner) {
+    app.state::<Panel>().settings.lock().unwrap().corner = corner;
+    if let Some(window) = window(&app) {
+        place(&window, Place::Docked);
+    }
+    save(&app);
+    let _ = app.emit("panel-state", state(&app));
 }
 
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -230,6 +262,7 @@ fn state(app: &AppHandle) -> PanelState {
     PanelState {
         floating: settings.floating,
         expanded: settings.expanded,
+        corner: settings.corner,
         blocked_hotkeys: app.state::<Panel>().blocked_hotkeys.lock().unwrap().clone(),
     }
 }
@@ -258,7 +291,7 @@ fn place(window: &WebviewWindow, target: Place) {
     // A point that tells us which monitor to use.
     let point = match target {
         Place::Saved => settings.position.map(|(x, y)| (x + 40, y + 40)),
-        Place::Corner(right, bottom) => Some((right - 40, bottom - 40)),
+        Place::Resized(rect) => Some((rect.x + rect.width / 2, rect.y + rect.height / 2)),
         Place::Docked => None,
     };
     let monitors = window.available_monitors().unwrap_or_default();
@@ -281,10 +314,10 @@ fn place(window: &WebviewWindow, target: Place) {
         (height * scale).round() as i32,
     );
     let margin = (DOCK_MARGIN * scale).round() as i32;
-    let docked = from_corner(area.right() - margin, area.bottom() - margin, width, height);
+    let docked = dock_rect(area, settings.corner, margin, width, height);
 
     let wanted = match (target, settings.position) {
-        (Place::Corner(right, bottom), _) if found => from_corner(right, bottom, width, height),
+        (Place::Resized(rect), _) if found => resize(rect, area, width, height),
         (Place::Saved, Some((x, y))) if found => Rect {
             x,
             y,

@@ -1,7 +1,16 @@
 import "fake-indexeddb/auto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { saveNow, saveSoon } from "./autosave";
-import { createNote, db, discardIfUntouched, updateNote } from "./db";
+import {
+  createNote,
+  db,
+  discardIfUntouched,
+  removeExpired,
+  snapshot,
+  updateNote,
+  versionsOf,
+  type Note,
+} from "./db";
 import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { doneLast, moveItem } from "../editor/checklist";
@@ -10,6 +19,7 @@ import { nextSection } from "../editor/sectionTab";
 import { toChecklist, toPlain } from "./convert";
 import { examCountdown } from "./dates";
 import { countPairs, countTasks, countWords, noteLines, toText } from "./noteText";
+import { searchNotes, sorts } from "./search";
 import { templates } from "./templates";
 
 const doc = (text: string) => ({
@@ -20,6 +30,7 @@ const doc = (text: string) => ({
 beforeEach(async () => {
   await saveNow();
   await db.notes.clear();
+  await db.noteVersions.clear();
 });
 
 test("typing is saved by itself after a pause", async () => {
@@ -33,14 +44,14 @@ test("typing is saved by itself after a pause", async () => {
 
 test("a change that fails to save is kept and saved on the next try", async () => {
   const id = await createNote("note");
-  const update = vi.spyOn(db.notes, "update").mockRejectedValueOnce(new Error("disk full"));
+  const put = vi.spyOn(db.notes, "put").mockRejectedValueOnce(new Error("disk full"));
   vi.spyOn(console, "error").mockImplementationOnce(() => {});
   saveSoon(id, { title: "Keep me" });
   await saveNow();
   expect((await db.notes.get(id))?.title).toBe("");
   await saveNow();
   expect((await db.notes.get(id))?.title).toBe("Keep me");
-  update.mockRestore();
+  put.mockRestore();
 });
 
 test("typing without a pause is still saved", async () => {
@@ -171,4 +182,101 @@ test("Tab goes through the lines under each heading, never the headings", () => 
   state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1)));
   expect(visit(1)).toEqual(["Role", "Task", "Context", "Format"].map(line));
   expect(visit(-1)).toEqual(["Context", "Task", "Role"].map(line));
+});
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+test("history keeps a copy about every 10 minutes, and one before big changes", async () => {
+  const clock = vi.spyOn(Date, "now");
+  const edit = async (minute: number, title: string) => {
+    clock.mockReturnValue(1000 * DAY + minute * MINUTE);
+    await updateNote(id, { title });
+  };
+  clock.mockReturnValue(1000 * DAY);
+  const id = await createNote("note");
+  await edit(1, "one");
+  await edit(2, "two");
+  await edit(5, "five");
+  await edit(20, "twenty");
+  await edit(21, "twenty-one");
+  const titles = async () => (await versionsOf(id)).map((version) => version.title);
+  expect(await titles()).toEqual(["twenty", "one"]);
+  await snapshot(id);
+  await snapshot(id);
+  expect(await titles()).toEqual(["twenty-one", "twenty", "one"]);
+  clock.mockRestore();
+});
+
+test("Trash and history older than 30 days are removed, and nothing else", async () => {
+  const now = Date.now();
+  const [kept, recent, old] = [await createNote("note"), await createNote("note"), await createNote("note")];
+  const version = (noteId: string, age: number) => ({
+    id: `${noteId}-${age}`,
+    noteId,
+    type: "note" as const,
+    title: "",
+    content: null,
+    savedAt: now - age * DAY,
+  });
+  await db.noteVersions.bulkAdd([version(kept, 31), version(kept, 29), version(old, 1)]);
+  await db.notes.update(kept, { updatedAt: now - 400 * DAY });
+  await db.notes.update(recent, { deletedAt: now - 29 * DAY });
+  await db.notes.update(old, { deletedAt: now - 31 * DAY });
+  await removeExpired(now);
+  expect((await db.notes.toCollection().primaryKeys()).sort()).toEqual([kept, recent].sort());
+  expect(await db.noteVersions.toCollection().primaryKeys()).toEqual([`${kept}-29`]);
+});
+
+test("tags are read from the title and text", async () => {
+  const id = await createNote("note");
+  await updateNote(id, { title: "Plan #School", content: doc("#math #1 page#top #school #año-2") });
+  expect((await db.notes.get(id))?.tags).toEqual(["año-2", "math", "school"]);
+  await updateNote(id, { title: "Plan" });
+  expect((await db.notes.get(id))?.tags).toEqual(["año-2", "math", "school"]);
+  await updateNote(id, { content: doc("nothing") });
+  expect((await db.notes.get(id))?.tags).toEqual([]);
+});
+
+test("search needs every word, skips the Trash and puts titles first", async () => {
+  const add = async (title: string, text: string, updatedAt: number, more: Partial<Note> = {}) => {
+    const id = await createNote("note", { title, content: doc(text) });
+    await db.notes.update(id, { updatedAt, ...more });
+  };
+  await add("Groceries", "buy Milk and eggs", 3);
+  await add("Milk prices", "cheap", 1);
+  await add("Old milk", "gone", 2, { deletedAt: 5 });
+  const notes = await db.notes.toArray();
+  const found = (query: string) => searchNotes(notes, query).map(({ note }) => note.title);
+  expect(found("milk")).toEqual(["Milk prices", "Groceries"]);
+  expect(found("EGGS milk")).toEqual(["Groceries"]);
+  expect(found("milk bread")).toEqual([]);
+  expect(found("  ")).toEqual([]);
+  expect(searchNotes(notes, "eggs")[0].line).toBe("buy Milk and eggs");
+  expect([...notes].sort(sorts.title.compare)[0].title).toBe("Groceries");
+  expect([...notes].sort(sorts.edited.compare)[0].title).toBe("Groceries");
+});
+
+test("exported text and Markdown", () => {
+  const content = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Plan" }] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Very " },
+          { type: "text", text: "big ", marks: [{ type: "bold" }] },
+          { type: "text", text: "2*3" },
+        ],
+      },
+      ...doc("Next").content,
+      { type: "taskList", content: [task("eggs", true, { quantity: "12" }), task("rice")] },
+      ...doc("End").content,
+    ],
+  };
+  expect(toText(content, "txt")).toBe("Plan\nVery big 2*3\nNext\n[x] eggs (12)\n[ ] rice\nEnd");
+  expect(toText(content, "md")).toBe(
+    "## Plan\nVery **big** 2\\*3\n\nNext\n\n- [x] eggs (12)\n- [ ] rice\n\nEnd",
+  );
 });

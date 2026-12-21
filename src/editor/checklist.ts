@@ -102,7 +102,7 @@ export const DoneLast = Extension.create<object, { timer?: ReturnType<typeof set
         return;
       }
       const tr = doneLast(this.editor.state);
-      if (tr) this.editor.view.dispatch(tr);
+      if (tr) dispatchSliding(this.editor, tr);
     };
     clearTimeout(this.storage.timer);
     this.storage.timer = setTimeout(settle, DONE_DELAY_MS);
@@ -187,6 +187,35 @@ function reorder(tr: Transaction, listPos: number, items: DocNode[]) {
   return tr;
 }
 
+/** Applies a reorder, and slides the items from their old places to their new ones. */
+function dispatchSliding(editor: Editor, tr: Transaction) {
+  const { view } = editor;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return view.dispatch(tr);
+
+  const rowAt = (pos: number) => view.nodeDOM(pos) as HTMLElement | null;
+  const tops = new Map<DocNode, number>();
+  view.state.doc.descendants((node, pos) => {
+    const row = node.type.name === "taskItem" && rowAt(pos);
+    if (row) tops.set(node, row.getBoundingClientRect().top);
+  });
+
+  view.dispatch(tr);
+
+  view.state.doc.descendants((node, pos) => {
+    const top = tops.get(node);
+    const row = top !== undefined && rowAt(pos);
+    if (!row) return true;
+    const distance = top - row.getBoundingClientRect().top;
+    if (!distance) return true;
+    row.animate([{ transform: `translateY(${distance}px)` }, { transform: "none" }], {
+      duration: 220,
+      easing: "ease-out",
+    });
+    // Its sub-tasks move along with it.
+    return false;
+  });
+}
+
 function moveCurrentItem(editor: Editor, step: -1 | 1): boolean {
   const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
@@ -194,9 +223,8 @@ function moveCurrentItem(editor: Editor, step: -1 | 1): boolean {
     const index = $from.index(depth - 1);
     const to = index + step;
     if (to >= 0 && to < $from.node(depth - 1).childCount) {
-      editor.view.dispatch(
-        moveItem(editor.state, $from.before(depth - 1), index, to).scrollIntoView(),
-      );
+      const tr = moveItem(editor.state, $from.before(depth - 1), index, to);
+      dispatchSliding(editor, tr.scrollIntoView());
     }
     return true;
   }

@@ -34,11 +34,51 @@ pub fn fit(rect: Rect, area: Rect) -> Rect {
     }
 }
 
-/// A `width` x `height` rect whose lower-right corner is at (`right`, `bottom`).
-pub fn from_corner(right: i32, bottom: i32, width: i32, height: i32) -> Rect {
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Corner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    #[default]
+    BottomRight,
+}
+
+/// A `width` x `height` rect in a corner of `area`, `margin` away from its edges.
+pub fn dock(area: Rect, corner: Corner, margin: i32, width: i32, height: i32) -> Rect {
+    let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
+    let top = matches!(corner, Corner::TopLeft | Corner::TopRight);
     Rect {
-        x: right - width,
-        y: bottom - height,
+        x: if left {
+            area.x + margin
+        } else {
+            area.right() - margin - width
+        },
+        y: if top {
+            area.y + margin
+        } else {
+            area.bottom() - margin - height
+        },
+        width,
+        height,
+    }
+}
+
+/// Resizes `rect`, keeping still whichever of its corners is nearest a corner of `area`.
+pub fn resize(rect: Rect, area: Rect, width: i32, height: i32) -> Rect {
+    let near_left = rect.x + rect.width / 2 < area.x + area.width / 2;
+    let near_top = rect.y + rect.height / 2 < area.y + area.height / 2;
+    Rect {
+        x: if near_left {
+            rect.x
+        } else {
+            rect.right() - width
+        },
+        y: if near_top {
+            rect.y
+        } else {
+            rect.bottom() - height
+        },
         width,
         height,
     }
@@ -57,10 +97,7 @@ mod tests {
 
     #[test]
     fn docks_to_the_lower_right() {
-        let rect = fit(
-            from_corner(AREA.right() - 12, AREA.bottom() - 12, 400, 560),
-            AREA,
-        );
+        let rect = dock(AREA, Corner::BottomRight, 12, 400, 560);
         assert_eq!(
             rect,
             Rect {
@@ -74,14 +111,36 @@ mod tests {
 
     #[test]
     fn growing_keeps_the_corner_when_there_is_room() {
-        let rect = fit(from_corner(1908, 1020, 920, 640), AREA);
+        let rect = resize(
+            Rect {
+                x: 1508,
+                y: 460,
+                width: 400,
+                height: 560,
+            },
+            AREA,
+            920,
+            640,
+        );
         assert_eq!((rect.right(), rect.bottom()), (1908, 1020));
     }
 
     #[test]
-    fn growing_near_the_left_edge_stays_on_screen() {
-        let rect = fit(from_corner(400, 560, 920, 640), AREA);
-        assert_eq!((rect.x, rect.y), (0, 0));
+    fn growing_in_the_top_left_keeps_that_corner() {
+        let start = Rect {
+            x: 12,
+            y: 12,
+            width: 400,
+            height: 560,
+        };
+        let rect = resize(start, AREA, 920, 640);
+        assert_eq!((rect.x, rect.y), (12, 12));
+    }
+
+    #[test]
+    fn docks_to_the_top_left() {
+        let rect = dock(AREA, Corner::TopLeft, 12, 400, 560);
+        assert_eq!((rect.x, rect.y), (12, 12));
     }
 
     #[test]

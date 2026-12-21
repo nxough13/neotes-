@@ -2,14 +2,23 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+/** Where the panel docks. Mirrors Corner in src-tauri/src/placement.rs. */
+export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
 /** Mirrors PanelState in src-tauri/src/panel.rs. */
 export type PanelState = {
   floating: boolean;
   expanded: boolean;
+  corner: Corner;
   blockedHotkeys: string[];
 };
 
-const initial: PanelState = { floating: false, expanded: false, blockedHotkeys: [] };
+const initial: PanelState = {
+  floating: false,
+  expanded: false,
+  corner: "bottom-right",
+  blockedHotkeys: [],
+};
 
 /**
  * The desktop window's state and actions. The window is owned by Rust; in a plain
@@ -43,6 +52,7 @@ export function usePanel() {
     toggleFloating: () => run("panel_toggle_floating", (s) => ({ ...s, floating: !s.floating })),
     setExpanded: (expanded: boolean) =>
       run("panel_set_expanded", (s) => ({ ...s, expanded }), { expanded }),
+    dock: (corner: Corner) => run("panel_dock", (s) => ({ ...s, corner }), { corner }),
     hide: () => run("panel_hide", (s) => s),
   };
 }

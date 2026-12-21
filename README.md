@@ -23,6 +23,14 @@ The first run takes a few minutes; later runs take seconds. `npm run dev` shows 
 - The icon near the clock has Open, Hide, Move to corner, Start with Windows and Quit.
 - "Start with Windows" works only in an installed build, so it is greyed out in `tauri dev`.
 
+## Install it
+
+```
+npm run tauri build
+```
+
+This makes the installer in `src-tauri/target/release/bundle/nsis/`. Quit any running Neotes (also `tauri dev`) before opening the installed one, because only one can run at a time.
+
 ## Where notes are kept
 
 Notes are stored on the laptop, inside the app's own web view (IndexedDB), and nowhere else until sync arrives. `npm run tauri dev` and the installed app keep **separate** notes, so notes written in one do not show in the other.
@@ -31,5 +39,5 @@ Notes are stored on the laptop, inside the app's own web view (IndexedDB), and n
 
 - `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.
 - `src-tauri/src/`: the desktop window (Rust). `panel.rs` is the window, `placement.rs` the docking maths, `tray.rs` the tray icon. Tests: `cargo test` in `src-tauri`.
-- `src/lib/`: storage (`db.ts`), auto save (`autosave.ts`), templates, theme and open tabs. Tests: `npm test`.
+- `src/lib/`: storage and note history (`db.ts`), search, export, auto save (`autosave.ts`), templates, theme and open tabs. Tests: `npm test`.
 - `src/editor/`: what the text editor can do beyond plain text (checklists, reviewer lines).

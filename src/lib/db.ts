@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { JSONContent } from "@tiptap/react";
-import type { NoteType } from "./noteTypes";
+import { findTags } from "./noteText";
+import type { NoteColor, NoteType } from "./noteTypes";
 
 export type Note = {
   id: string;
@@ -8,8 +9,10 @@ export type Note = {
   title: string;
   /** The Tiptap document. Null until something is typed. */
   content: JSONContent | null;
-  color: string | null;
+  /** Null means the color of its type. */
+  color: NoteColor | null;
   pinned: boolean;
+  /** Read from the #words in the title and text on every save. */
   tags: string[];
   /** Reviewers only, as yyyy-mm-dd. */
   examDate?: string | null;
@@ -19,12 +22,14 @@ export type Note = {
   deletedAt: number | null;
 };
 
-/** Older copies of a note, for the history screen in Phase 4. */
+/** An older copy of a note, for its history. */
 export type NoteVersion = {
   id: string;
   noteId: string;
+  type: NoteType;
   title: string;
   content: JSONContent | null;
+  /** When the note last looked like this. */
   savedAt: number;
 };
 
@@ -38,6 +43,12 @@ db.version(1).stores({
   notes: "id, type, updatedAt, deletedAt",
   noteVersions: "id, noteId, savedAt",
 });
+
+// Finds a note's newest older copy without reading all of them.
+db.version(2).stores({ noteVersions: "id, noteId, savedAt, [noteId+savedAt]" });
+
+const VERSION_GAP_MS = 10 * 60_000;
+const KEEP_MS = 30 * 24 * 60 * 60_000;
 
 export type NoteChanges = Partial<Omit<Note, "id" | "createdAt" | "updatedAt">>;
 
@@ -63,7 +74,58 @@ export async function createNote(
 }
 
 export async function updateNote(id: string, changes: NoteChanges) {
-  await db.notes.update(id, { ...changes, updatedAt: Date.now() });
+  const editsText = "title" in changes || "content" in changes;
+  await db.transaction("rw", db.notes, db.noteVersions, async () => {
+    const before = await db.notes.get(id);
+    if (!before) return;
+    const after = { ...before, ...changes, updatedAt: Date.now() };
+    if (editsText) {
+      after.tags = findTags(after.title, after.content);
+      if (!isUntouched(before)) await keepVersion(before, VERSION_GAP_MS);
+    }
+    await db.notes.put(after);
+  });
+}
+
+/** Keeps a copy of the note as it is now, for before a big change. */
+export async function snapshot(id: string) {
+  await db.transaction("rw", db.notes, db.noteVersions, async () => {
+    const note = await db.notes.get(id);
+    if (note) await keepVersion(note, 0);
+  });
+}
+
+/** Skips the copy if there is one from less than `gap` ago, or nothing has changed since. */
+async function keepVersion(note: Note, gap: number) {
+  const newest = await versions(note.id).first();
+  if (newest && note.updatedAt - newest.savedAt <= gap) return;
+  await db.noteVersions.add({
+    id: crypto.randomUUID(),
+    noteId: note.id,
+    type: note.type,
+    title: note.title,
+    content: note.content,
+    savedAt: note.updatedAt,
+  });
+}
+
+const versions = (noteId: string) =>
+  db.noteVersions
+    .where("[noteId+savedAt]")
+    .between([noteId, Dexie.minKey], [noteId, Dexie.maxKey])
+    .reverse();
+
+/** Newest first. */
+export const versionsOf = (noteId: string) => versions(noteId).toArray();
+
+/** History and the Trash go back 30 days. Runs when Neotes starts. */
+export async function removeExpired(now = Date.now()) {
+  await db.transaction("rw", db.notes, db.noteVersions, async () => {
+    const expired = await db.notes.where("deletedAt").between(1, now - KEEP_MS).primaryKeys();
+    await db.notes.bulkDelete(expired);
+    await db.noteVersions.where("noteId").anyOf(expired).delete();
+    await db.noteVersions.where("savedAt").below(now - KEEP_MS).delete();
+  });
 }
 
 /** Still exactly as "+" made it. */

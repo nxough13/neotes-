@@ -56,9 +56,26 @@ export function countTasks(content: JSONContent | null) {
 export const countPairs = (content: JSONContent | null) =>
   noteLines(content).filter((line) => PAIR.test(line.text)).length;
 
-/** Plain text for pasting elsewhere. Headings nothing was written under are left out. */
-export function toText(content: JSONContent | null): string {
+/** `#word`, but not `#1` or `page#top`. */
+export const TAG = /(?<=^|\s)#(?=[^\s#]*\p{L})[\p{L}\p{N}_-]+/gu;
+
+export function findTags(title: string, content: JSONContent | null): string[] {
+  const lines = [title, ...noteLines(content).map((line) => line.text)];
+  const tags = lines.flatMap((line) => line.match(TAG) ?? []);
+  return [...new Set(tags.map((tag) => tag.slice(1).toLowerCase()))].sort();
+}
+
+/**
+ * - `prompt`: for pasting into an AI chat. Headings nothing was written under are left out.
+ * - `txt`: no symbols except checkboxes and bullets.
+ * - `md`: Markdown, with bold and other formatting.
+ */
+export type TextFormat = "prompt" | "txt" | "md";
+
+export function toText(content: JSONContent | null, format: TextFormat = "prompt"): string {
+  const inline = format === "md" ? inlineMarkdown : inlineText;
   const out: string[] = [];
+
   const visit = (node: JSONContent, indent: string) => {
     switch (node.type) {
       case "bulletList":
@@ -67,30 +84,37 @@ export function toText(content: JSONContent | null): string {
         node.content?.forEach((item, index) => {
           const mark =
             node.type === "taskList"
-              ? `- [${item.attrs?.checked ? "x" : " "}] `
+              ? `${format === "txt" ? "" : "- "}[${item.attrs?.checked ? "x" : " "}] `
               : node.type === "orderedList"
                 ? `${(node.attrs?.start ?? 1) + index}. `
                 : "- ";
           const [first, ...rest] = item.content ?? [];
-          if (first) {
-            const text = inlineText(first);
-            if (text.trim()) out.push(indent + mark + withQuantity(text, item));
+          if (first && inlineText(first).trim()) {
+            out.push(indent + mark + withQuantity(inline(first), item));
           }
           rest.forEach((child) => visit(child, `${indent}  `));
         });
+        if (format === "md" && !indent) out.push("");
         break;
-      case "heading":
-        out.push(`\n${"#".repeat(node.attrs?.level ?? 2)} ${inlineText(node)}`);
+      case "heading": {
+        const mark = format === "txt" ? "" : `${"#".repeat(node.attrs?.level ?? 2)} `;
+        out.push("", mark + inline(node));
         break;
+      }
       default:
-        if (isTextblock(node)) out.push(indent + inlineText(node));
-        else node.content?.forEach((child) => visit(child, indent));
+        if (isTextblock(node)) {
+          out.push(...inline(node).split("\n").map((line) => indent + line));
+          // Markdown joins lines that have no empty line between them.
+          if (format === "md" && !indent) out.push("");
+        } else {
+          node.content?.forEach((child) => visit(child, indent));
+        }
     }
   };
 
   const blocks = content?.content ?? [];
   blocks.forEach((block, index) => {
-    if (block.type === "heading") {
+    if (format === "prompt" && block.type === "heading") {
       const next = blocks.findIndex((other, i) => i > index && other.type === "heading");
       const under = blocks.slice(index + 1, next < 0 ? undefined : next);
       if (noteLines({ type: "doc", content: under }).length === 0) return;
@@ -98,4 +122,32 @@ export function toText(content: JSONContent | null): string {
     visit(block, "");
   });
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const markdownMarks: Record<string, [string, string]> = {
+  code: ["`", "`"],
+  bold: ["**", "**"],
+  italic: ["*", "*"],
+  strike: ["~~", "~~"],
+  underline: ["<u>", "</u>"],
+  highlight: ["<mark>", "</mark>"],
+};
+
+function inlineMarkdown(node: JSONContent): string {
+  return (node.content ?? [])
+    .map((part) => {
+      if (part.type === "hardBreak") return "  \n";
+      const isCode = part.marks?.some((mark) => mark.type === "code");
+      const text = part.text ?? "";
+      // Marks must touch the words, so spaces at the ends stay outside.
+      const [, before, words, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
+      if (!words) return text;
+      let result = isCode ? words : words.replace(/[\\*`~<]/g, "\\$&");
+      for (const mark of part.marks ?? []) {
+        const [open, close] = markdownMarks[mark.type] ?? ["", ""];
+        result = open + result + close;
+      }
+      return before + result + after;
+    })
+    .join("");
 }

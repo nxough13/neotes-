@@ -18,6 +18,8 @@
   --color-prompt: #ff9c85;
   --color-notes: #c9b6ff;
   --color-blank: #ffffff;
+  --color-orange: #ffb35c;
+  --color-pink: #ffb0d6;
   --color-white: #ffffff;
 
   --font-display: "Space Grotesk Variable", sans-serif;
@@ -51,6 +53,11 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* The slider in Settings. */
+#root {
+  opacity: var(--panel-opacity, 100%);
 }
 
 /* The window itself is see-through, so the panel can have round corners and a hard shadow. */
@@ -167,6 +174,23 @@ body {
 
   .term {
     font-weight: 700;
+  }
+
+  .tag {
+    font-weight: 700;
+    text-decoration: underline 2px var(--color-accent);
+    text-underline-offset: 4px;
+  }
+
+  .found {
+    border-radius: 4px;
+    background: var(--color-words);
+    color: var(--color-on-type);
+
+    &.current {
+      background: var(--color-orange);
+      outline: 2px solid var(--color-ink);
+    }
   }
 
   .covered {

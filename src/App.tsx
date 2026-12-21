@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Layers2, Maximize2, Minimize2, Moon, Pin, Sun, X } from "lucide-react";
+import { ArrowLeft, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
+import { SearchSheet } from "./components/SearchSheet";
+import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
 import { saveNow } from "./lib/autosave";
 import { createNote, db, updateNote, type Note } from "./lib/db";
 import { countPairs, countTasks, countWords, toText } from "./lib/noteText";
 import { useOpenNotes } from "./lib/openNotes";
 import { usePanel } from "./lib/panel";
-import { useTheme } from "./lib/theme";
+import { useLook } from "./lib/theme";
 
 const UNDO_MS = 10_000;
 
@@ -40,9 +42,9 @@ export default function App() {
 
 function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
-  const { theme, toggleTheme } = useTheme();
+  const look = useLook();
   const { tabs, active, openNote, goHome, closeTab } = useOpenNotes(notes);
-  const [choosing, setChoosing] = useState(false);
+  const [sheet, setSheet] = useState<"new" | "search" | "settings" | null>(null);
   const [trashed, setTrashed] = useState<Note | null>(null);
 
   useEffect(() => {
@@ -60,7 +62,7 @@ function Neotes({ notes }: { notes: Note[] }) {
     lastPosition.current = position;
   }, [position]);
 
-  const closeSheet = useCallback(() => setChoosing(false), []);
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   const moveToTrash = async (note: Note) => {
     await saveNow();
@@ -86,6 +88,39 @@ function Neotes({ notes }: { notes: Note[] }) {
     }
   });
 
+  const resize = () => {
+    expandedForPrompt.current = false;
+    panel.setExpanded(!panel.expanded);
+  };
+
+  // Runs before the editor sees the key, because some of these mean something there too.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.altKey || event.metaKey) return;
+      const key = event.key.toLowerCase();
+      const run = () => {
+        if (key === "tab" && tabs.length > 0) {
+          const step = event.shiftKey ? -1 : 1;
+          const start = position < 0 && step < 0 ? 0 : position;
+          return () => openNote(tabs[(start + step + tabs.length) % tabs.length].id);
+        }
+        if (event.shiftKey) return;
+        if (key === "n") return () => setSheet("new");
+        if (key === "k" || (key === "f" && !active)) return () => setSheet("search");
+        if (key === ",") return () => setSheet("settings");
+        if (key === "e") return resize;
+        if (key === "w") return () => active && closeTab(active.id);
+      };
+      const action = run();
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) action();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+
   const noteCount = notes.filter((note) => !note.deletedAt).length;
   const home = (
     <Home
@@ -93,7 +128,7 @@ function Neotes({ notes }: { notes: Note[] }) {
       activeId={active?.id ?? null}
       grow={!panel.expanded}
       onOpen={openNote}
-      onNew={() => setChoosing(true)}
+      onNew={() => setSheet("new")}
     />
   );
 
@@ -109,6 +144,7 @@ function Neotes({ notes }: { notes: Note[] }) {
           <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
             neotes<span className="text-accent">.</span>
           </h1>
+          <IconButton icon={Search} label="Search all notes (Ctrl+K)" onClick={() => setSheet("search")} />
           <IconButton
             icon={panel.floating ? Pin : Layers2}
             label={
@@ -121,17 +157,14 @@ function Neotes({ notes }: { notes: Note[] }) {
           />
           <IconButton
             icon={panel.expanded ? Minimize2 : Maximize2}
-            label={panel.expanded ? "Shrink" : "Expand"}
-            onClick={() => {
-              expandedForPrompt.current = false;
-              panel.setExpanded(!panel.expanded);
-            }}
+            label={panel.expanded ? "Shrink (Ctrl+E)" : "Expand (Ctrl+E)"}
+            onClick={resize}
           />
           <IconButton icon={X} label="Hide (Ctrl+Alt+Q)" onClick={panel.hide} />
         </header>
 
         <LayoutGroup>
-          <div inert={choosing} className="flex min-h-0 flex-1">
+          <div inert={sheet !== null} className="flex min-h-0 flex-1">
             {(panel.expanded || !active) && (
               <section
                 aria-label="Notes"
@@ -152,7 +185,7 @@ function Neotes({ notes }: { notes: Note[] }) {
                 >
                   <NotePage
                     key={active.type}
-                    note={active} 
+                    note={active}
                     grow={!panel.expanded}
                     onDelete={(note) => void moveToTrash(note)}
                   />
@@ -169,14 +202,27 @@ function Neotes({ notes }: { notes: Note[] }) {
         </LayoutGroup>
 
         <AnimatePresence>
-          {choosing && (
+          {sheet === "new" && (
             <NewNoteSheet
               onClose={closeSheet}
               onCreate={(type, template) => {
-                setChoosing(false);
+                setSheet(null);
                 void createNote(type, template).then(openNote);
               }}
             />
+          )}
+          {sheet === "search" && (
+            <SearchSheet
+              notes={notes}
+              onClose={closeSheet}
+              onOpen={(id) => {
+                setSheet(null);
+                openNote(id);
+              }}
+            />
+          )}
+          {sheet === "settings" && (
+            <SettingsSheet look={look} corner={panel.corner} onDock={panel.dock} onClose={closeSheet} />
           )}
         </AnimatePresence>
 
@@ -204,24 +250,38 @@ function Neotes({ notes }: { notes: Note[] }) {
           )}
         </AnimatePresence>
 
-        <footer inert={choosing} className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs">
+        <footer
+          inert={sheet !== null}
+          className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs"
+        >
           <span className="shrink-0">
             {active ? summary(active) : plural(noteCount, "note")}
           </span>
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0
               ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
-              : "Ctrl+Alt+Q shows or hides Neotes"}
+              : (panel.expanded || !active) && "Ctrl+Alt+Q shows or hides Neotes"}
           </span>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light" : "Switch to dark"}
-            title={theme === "dark" ? "Switch to light" : "Switch to dark"}
-            className="grid size-9 shrink-0 place-items-center rounded-button"
-          >
-            {theme === "dark" ? <Sun size={18} strokeWidth={2.4} /> : <Moon size={18} strokeWidth={2.4} />}
-          </button>
+          <div className="flex shrink-0">
+            <button
+              type="button"
+              onClick={() => look.setTheme(look.dark ? "light" : "dark")}
+              aria-label={look.dark ? "Switch to light" : "Switch to dark"}
+              title={look.dark ? "Switch to light" : "Switch to dark"}
+              className="grid size-9 place-items-center rounded-button"
+            >
+              {look.dark ? <Sun size={18} strokeWidth={2.4} /> : <Moon size={18} strokeWidth={2.4} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheet("settings")}
+              aria-label="Settings"
+              title="Settings (Ctrl+,)"
+              className="grid size-9 place-items-center rounded-button"
+            >
+              <Settings size={18} strokeWidth={2.4} />
+            </button>
+          </div>
         </footer>
       </main>
     </div>

@@ -10,3 +10,20 @@ export const noteTypes = {
 } as const;
 
 export type NoteType = keyof typeof noteTypes;
+
+/** The eight colors a note can be given instead of its type's own. */
+export const noteColors = {
+  yellow: "bg-todo",
+  orange: "bg-orange",
+  coral: "bg-prompt",
+  pink: "bg-pink",
+  lilac: "bg-notes",
+  blue: "bg-words",
+  green: "bg-reviewer",
+  white: "bg-blank",
+} as const;
+
+export type NoteColor = keyof typeof noteColors;
+
+export const colorOf = (note: { type: NoteType; color: NoteColor | null }) =>
+  note.color ? noteColors[note.color] : noteTypes[note.type].color;

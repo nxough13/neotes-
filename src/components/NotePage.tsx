@@ -1,14 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { AlignLeft, CaseSensitive, ListChecks, Pin, Trash2 } from "lucide-react";
+import { CaseSensitive, Pin, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { extensionsFor } from "../editor/extensions";
 import { saveNow, saveSoon, useSaveStatus } from "../lib/autosave";
 import { toChecklist, toPlain } from "../lib/convert";
-import { isUntouched, updateNote, type Note } from "../lib/db";
+import { isUntouched, snapshot, updateNote, type Note, type NoteVersion } from "../lib/db";
+import { exportNote } from "../lib/exportNote";
 import { noteTypes } from "../lib/noteTypes";
+import { FindBar } from "./FindBar";
 import { FormatBar } from "./FormatBar";
+import { HistorySheet } from "./HistorySheet";
 import { IconButton } from "./IconButton";
+import { MoreMenu } from "./MoreMenu";
 import { TypeBar } from "./TypeBar";
 
 const statusText = { saved: "Saved", saving: "Saving", error: "Not saved, will try again" };
@@ -22,6 +26,10 @@ type Props = { note: Note; grow: boolean; onDelete: (note: Note) => void };
 export function NotePage({ note, grow, onDelete }: Props) {
   const [title, setTitle] = useState(note.title);
   const [showFormat, setShowFormat] = useState(false);
+  /** How often Ctrl+F was pressed since the find bar opened. 0 is closed. */
+  const [finding, setFinding] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
+  const [message, setMessage] = useState("");
   const status = useSaveStatus();
   const titleInput = useRef<HTMLInputElement>(null);
   const editor = useEditor({
@@ -31,8 +39,47 @@ export function NotePage({ note, grow, onDelete }: Props) {
     onUpdate: ({ editor }) => saveSoon(note.id, { content: editor.getJSON() }),
   });
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setFinding((count) => count + 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const exportAs = async (extension: "txt" | "md") => {
+    try {
+      const saved = await exportNote({ title, content: editor.getJSON() }, extension);
+      if (saved) setMessage("Exported");
+    } catch (error) {
+      console.error(error);
+      setMessage("Could not export");
+    }
+  };
+
+  const restore = async (version: NoteVersion) => {
+    await saveNow();
+    await snapshot(note.id);
+    setTitle(version.title);
+    editor.commands.setContent(version.content, { emitUpdate: true });
+    // Copies made by the first test build have no type.
+    saveSoon(note.id, { title: version.title, type: version.type ?? note.type });
+    setShowHistory(false);
+    await saveNow();
+  };
+
   const convert = async () => {
     await saveNow();
+    await snapshot(note.id);
     const content = editor.getJSON();
     await updateNote(
       note.id,
@@ -56,7 +103,7 @@ export function NotePage({ note, grow, onDelete }: Props) {
   };
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full overflow-hidden">
       <motion.div
         layoutId={grow ? `note-${note.id}` : undefined}
         style={{ borderRadius: 0 }}
@@ -66,6 +113,7 @@ export function NotePage({ note, grow, onDelete }: Props) {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        inert={showHistory}
         className="relative flex h-full flex-col"
       >
         <div className="shrink-0 px-4 pt-3">
@@ -76,15 +124,8 @@ export function NotePage({ note, grow, onDelete }: Props) {
                 aria-hidden
                 className={`size-2.5 rounded-full border-[1.5px] border-ink ${status === "saved" ? "bg-reviewer" : "bg-accent"}`}
               />
-              {statusText[status]}
+              {message || statusText[status]}
             </p>
-            {(note.type === "note" || note.type === "blank" || note.type === "todo") && (
-              <IconButton
-                icon={note.type === "todo" ? AlignLeft : ListChecks}
-                label={note.type === "todo" ? "Turn into plain note" : "Turn into checklist"}
-                onClick={() => void convert()}
-              />
-            )}
             <IconButton
               icon={CaseSensitive}
               label={showFormat ? "Hide formatting" : "Show formatting"}
@@ -98,7 +139,14 @@ export function NotePage({ note, grow, onDelete }: Props) {
               onClick={() => void updateNote(note.id, { pinned: !note.pinned })}
             />
             <IconButton icon={Trash2} label="Move to Trash" onClick={() => onDelete(note)} />
+            <MoreMenu
+              note={note}
+              onConvert={() => void convert()}
+              onHistory={() => void saveNow().then(() => setShowHistory(true))}
+              onExport={(extension) => void exportAs(extension)}
+            />
           </div>
+          {finding > 0 && <FindBar editor={editor} focusCount={finding} onClose={() => setFinding(0)} />}
           <TypeBar note={note} editor={editor} />
           <AnimatePresence initial={false}>
             {showFormat && (
@@ -141,6 +189,16 @@ export function NotePage({ note, grow, onDelete }: Props) {
           </div>
         </div>
       </motion.div>
+
+      <AnimatePresence>
+        {showHistory && (
+          <HistorySheet
+            noteId={note.id}
+            onRestore={(version) => void restore(version)}
+            onClose={() => setShowHistory(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
