@@ -8,6 +8,7 @@ import { db, type Note } from "./db";
 import { sync, type Remote, type Row } from "./sync";
 
 const ENABLED_KEY = "neotes-sync";
+const PENDING_KEY = "neotes-signing-in";
 const PAUSE_MS = 2000;
 const CHECK_EVERY_MS = 5 * 60_000;
 const PAGE = 200;
@@ -16,6 +17,8 @@ export type Cloud = {
   /** False until a Supabase project is filled in, in cloudConfig.ts. */
   available: boolean;
   email: string | null;
+  /** Where a sign-in email was sent, until it is used. Kept, because people close the app. */
+  pendingEmail: string | null;
   enabled: boolean;
   status: "idle" | "syncing" | "synced" | "offline" | "error";
   /** Something to tell the person, such as why signing in failed. */
@@ -25,6 +28,7 @@ export type Cloud = {
 let state: Cloud = {
   available: Boolean(SUPABASE_URL && SUPABASE_KEY),
   email: null,
+  pendingEmail: localStorage.getItem(PENDING_KEY),
   enabled: localStorage.getItem(ENABLED_KEY) !== "off",
   status: "idle",
   problem: null,
@@ -111,6 +115,7 @@ function changeSession(next: Session | null) {
   const changedPerson = next?.user.id !== session?.user.id;
   session = next;
   if (!changedPerson) return;
+  if (next) setPendingEmail(null);
   set({ email: next?.user.email ?? null, status: "idle", problem: null });
   // Not inside this callback: Supabase waits for it to finish.
   setTimeout(async () => {
@@ -140,21 +145,46 @@ export function startCloud() {
   setInterval(() => syncSoon(0), CHECK_EVERY_MS);
 }
 
-/** Emails a link that signs this device in. Returns what went wrong, or null. */
-export async function sendSignInLink(email: string): Promise<string | null> {
+export function setPendingEmail(email: string | null) {
+  if (email) localStorage.setItem(PENDING_KEY, email);
+  else localStorage.removeItem(PENDING_KEY);
+  set({ pendingEmail: email, problem: null });
+}
+
+function explain(error: { message: string; code?: string; status?: number }): string {
+  if (isOffline(error)) return "Could not reach the internet. Check your connection.";
+  if (error.code === "otp_expired") {
+    return "That code or link is wrong, too old, or was already used. Send a new email to try again.";
+  }
+  if (error.status === 429) return "Too many tries for now. Wait a while, then try again.";
+  return error.message;
+}
+
+/** Sends an email with a code, or a link while the project still uses Supabase's own emails. */
+export async function sendSignInEmail(email: string) {
+  set({ problem: null });
   try {
-    // The link opens in the browser, which hands the sign-in over to this address.
+    // A link opens in the browser, which hands the sign-in over to this address.
     const emailRedirectTo = isTauri()
       ? await invoke<string>("sign_in_wait")
       : window.location.origin;
     const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo } });
-    if (!error) return null;
-    if (isOffline(error)) return "Could not reach the internet. Check your connection.";
-    if (error.status === 429) return "Too many emails for now. Try again in an hour.";
-    return error.message;
+    if (error) set({ problem: explain(error) });
+    else setPendingEmail(email);
   } catch (error) {
-    return String(error);
+    set({ problem: String(error) });
   }
+}
+
+/** The code can come from an email that was opened on any device. */
+export async function enterCode(token: string) {
+  set({ problem: null });
+  const { error } = await supabase!.auth.verifyOtp({
+    email: state.pendingEmail!,
+    token,
+    type: "email",
+  });
+  if (error) set({ problem: explain(error) });
 }
 
 /** `query` is what came after the "?" in the address the link led to. */
@@ -162,11 +192,16 @@ async function finishSignIn(query: string) {
   const params = new URLSearchParams(query);
   const code = params.get("code");
   if (!code) {
-    set({ problem: params.get("error_description") ?? "That link did not work." });
+    set({
+      problem: explain({
+        message: params.get("error_description") ?? "That link did not work.",
+        code: params.get("error_code") ?? undefined,
+      }),
+    });
     return;
   }
   const { error } = await supabase!.auth.exchangeCodeForSession(code);
-  set({ problem: error ? error.message : null });
+  if (error) set({ problem: explain(error) });
 }
 
 export async function signOut() {

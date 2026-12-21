@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
+import { ArrowLeft, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
 import { SearchSheet } from "./components/SearchSheet";
+import { syncStatusText } from "./components/SyncSettings";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
 import { saveNow } from "./lib/autosave";
+import { useCloud } from "./lib/cloud";
 import { createNote, db, updateNote, type Note } from "./lib/db";
 import { countPairs, countTasks, countWords, toText } from "./lib/noteText";
 import { useOpenNotes } from "./lib/openNotes";
@@ -49,6 +51,10 @@ export default function App() {
 function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
   const look = useLook();
+  const cloud = useCloud();
+  const cloudText = cloud.enabled ? syncStatusText[cloud.status] : "Sync is off";
+  const CloudIcon =
+    !cloud.enabled || cloud.status === "offline" ? CloudOff : cloud.status === "error" ? CloudAlert : Cloud;
   const { tabs, active, openNote, goHome, closeTab } = useOpenNotes(notes);
   const [sheet, setSheet] = useState<"new" | "search" | "settings" | null>(null);
   const [trashed, setTrashed] = useState<Note | null>(null);
@@ -271,6 +277,21 @@ function Neotes({ notes }: { notes: Note[] }) {
               : (panel.expanded || !active) && "Ctrl+Alt+Q shows or hides Neotes"}
           </span>
           <div className="flex shrink-0">
+            {cloud.email && (
+              <button
+                type="button"
+                onClick={() => setSheet("settings")}
+                aria-label={`Signed in. ${cloudText}`}
+                title={`Signed in as ${cloud.email}. ${cloudText}`}
+                className="grid size-9 place-items-center rounded-button"
+              >
+                <CloudIcon
+                  size={18}
+                  strokeWidth={2.4}
+                  className={cloud.status === "syncing" ? "opacity-60" : ""}
+                />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => look.setTheme(look.dark ? "light" : "dark")}

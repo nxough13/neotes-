@@ -39,6 +39,8 @@ Notes are stored on the laptop, inside the app's own web view (IndexedDB), and a
 
 Sync needs a Supabase project. Run `supabase/schema.sql` in its SQL Editor, add `http://127.0.0.1:43110` (the app) and `http://localhost:1420` (`npm run dev`) to its Redirect URLs, and put its URL and publishable key in `src/lib/cloudConfig.ts`. Until then the Sync setting is hidden.
 
+Sign-in codes need your own email sender: turn on custom SMTP in Supabase, then paste `supabase/sign-in-email.html` into both the "Confirm sign up" and "Magic link or OTP" emails. Without it, Supabase emails a one-time link, and only to members of the project.
+
 Notes are always saved on the device first. `src/lib/sync.ts` sends and fetches changes and combines edits from two devices, `src/lib/cloud.ts` talks to Supabase, and `src-tauri/src/sign_in.rs` receives the sign-in link. Note history stays on each device.
 
 ## Where things are

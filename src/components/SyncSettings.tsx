@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { sendSignInLink, setSyncEnabled, signOut, useCloud, type Cloud } from "../lib/cloud";
+import {
+  enterCode,
+  sendSignInEmail,
+  setPendingEmail,
+  setSyncEnabled,
+  signOut,
+  useCloud,
+  type Cloud,
+} from "../lib/cloud";
 
-const statusText: Record<Cloud["status"], string> = {
+export const syncStatusText: Record<Cloud["status"], string> = {
   idle: "Waiting to sync",
   syncing: "Syncing",
   synced: "Everything is synced",
@@ -13,20 +21,22 @@ const button = "h-10 rounded-button border-2 border-ink px-3 font-bold";
 
 export function SyncSettings() {
   const cloud = useCloud();
-  const [email, setEmail] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
 
   if (!cloud.available) return null;
 
-  const send = async (event: FormEvent) => {
+  const { pendingEmail } = cloud;
+  const value = typed.trim();
+  const ready = pendingEmail ? /^\d{6,10}$/.test(value) : value.includes("@");
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setSending(true);
-    const problem = await sendSignInLink(email.trim());
-    setSending(false);
-    setProblem(problem);
-    setSentTo(problem ? null : email.trim());
+    if (!ready || busy) return;
+    setBusy(true);
+    await (pendingEmail ? enterCode(value) : sendSignInEmail(value));
+    setBusy(false);
+    setTyped("");
   };
 
   return (
@@ -45,7 +55,7 @@ export function SyncSettings() {
             <span>
               Sync this device
               <span role="status" className="block text-sm font-normal">
-                {cloud.enabled ? statusText[cloud.status] : "Off. Notes stay only on this device."}
+                {cloud.enabled ? syncStatusText[cloud.status] : "Off. Notes stay only on this device."}
               </span>
             </span>
           </label>
@@ -54,32 +64,44 @@ export function SyncSettings() {
           </button>
         </div>
       ) : (
-        <form onSubmit={(event) => void send(event)} className="flex flex-col gap-2">
-          <p className="text-sm">Sign in to get your notes on your other devices too.</p>
+        <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2">
+          <p className="text-sm wrap-anywhere">
+            {pendingEmail
+              ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`
+              : "Sign in to get your notes on your other devices too. Any email address works."}
+          </p>
           <div className="flex gap-2">
             <input
+              key={pendingEmail ? "code" : "email"}
               type="text"
-              inputMode="email"
-              autoComplete="email"
-              aria-label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              inputMode={pendingEmail ? "numeric" : "email"}
+              autoComplete={pendingEmail ? "one-time-code" : "email"}
+              aria-label={pendingEmail ? "Code" : "Email"}
+              placeholder={pendingEmail ? "Code" : "you@example.com"}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
               className="h-10 min-w-0 flex-1 rounded-button border-2 border-ink bg-paper px-3 outline-none"
             />
             <button
               type="submit"
-              disabled={sending || !email.includes("@")}
+              disabled={busy || !ready}
               className={`${button} bg-todo text-on-type disabled:opacity-60`}
             >
-              {sending ? "Sending" : "Email me a link"}
+              {busy ? "One moment" : pendingEmail ? "Sign in" : "Send code"}
             </button>
           </div>
-          <p role="status" className="text-sm">
-            {problem ??
-              cloud.problem ??
-              (sentTo && `Link sent to ${sentTo}. Keep Neotes open, and click the link on this device.`)}
+          <p role="alert" className="text-sm font-medium">
+            {cloud.problem}
           </p>
+          {pendingEmail && (
+            <button
+              type="button"
+              onClick={() => setPendingEmail(null)}
+              className="h-9 self-start text-sm font-medium underline"
+            >
+              Send a new email or change the address
+            </button>
+          )}
         </form>
       )}
     </section>

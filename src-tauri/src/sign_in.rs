@@ -15,6 +15,9 @@ use crate::panel;
 /// Must be in the project's Redirect URLs on Supabase.
 const ADDRESS: &str = "127.0.0.1:43110";
 
+const OLD_LINK: &str =
+    "This link is too old or was already used. Go back to Neotes and send a new one.";
+
 static WAITING: AtomicBool = AtomicBool::new(false);
 
 /// Starts waiting for the link to be clicked. Returns the address the link should lead to.
@@ -47,12 +50,12 @@ fn answer(mut stream: TcpStream) -> Option<String> {
     BufReader::new(&stream).read_line(&mut request).ok()?;
     let query = sign_in_query(&request);
     let (status, text) = match query {
-        Some(_) => ("200 OK", "You can close this page and go back to Neotes."),
+        Some(query) if query.contains("code=") && !query.contains("error=") => {
+            ("200 OK", "You can close this page and go back to Neotes.")
+        }
+        Some(_) => ("200 OK", OLD_LINK),
         // Supabase puts the reason after a "#", which browsers keep to themselves.
-        None if request.starts_with("GET / ") => (
-            "200 OK",
-            "This link is too old or was already used. Go back to Neotes and send a new one.",
-        ),
+        None if request.starts_with("GET / ") => ("200 OK", OLD_LINK),
         None => ("404 Not Found", "Nothing here."),
     };
     let page = format!(
