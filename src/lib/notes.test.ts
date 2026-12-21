@@ -6,6 +6,7 @@ import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { doneLast, moveItem } from "../editor/checklist";
 import { extensionsFor } from "../editor/extensions";
+import { nextSection } from "../editor/sectionTab";
 import { toChecklist, toPlain } from "./convert";
 import { examCountdown } from "./dates";
 import { countPairs, countTasks, countWords, noteLines, toText } from "./noteText";
@@ -152,4 +153,22 @@ test("exam countdown counts calendar days", () => {
   expect(examCountdown("2026-12-22", late)).toBe("Tomorrow");
   expect(examCountdown("2027-01-02", late)).toBe("In 12 days");
   expect(examCountdown("2026-12-20", late)).toBe("Done");
+});
+
+test("Tab goes through the lines under each heading, never the headings", () => {
+  let state = stateOf(templates.prompt[1].content!);
+  const visit = (direction: 1 | -1) => {
+    const visited: string[] = [];
+    for (let to = nextSection(state, direction); to !== null; to = nextSection(state, direction)) {
+      state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, to)));
+      const { $from } = state.selection;
+      visited.push(`${$from.parent.type.name} under ${state.doc.child($from.index(0) - 1).textContent}`);
+    }
+    return visited;
+  };
+  const line = (name: string) => `paragraph under ${name}`;
+  // Starts inside the "Role" heading.
+  state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 1)));
+  expect(visit(1)).toEqual(["Role", "Task", "Context", "Format"].map(line));
+  expect(visit(-1)).toEqual(["Context", "Task", "Role"].map(line));
 });

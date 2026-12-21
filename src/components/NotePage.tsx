@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { AlignLeft, CaseSensitive, ListChecks, Pin, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -23,8 +23,9 @@ export function NotePage({ note, grow, onDelete }: Props) {
   const [title, setTitle] = useState(note.title);
   const [showFormat, setShowFormat] = useState(false);
   const status = useSaveStatus();
+  const titleInput = useRef<HTMLInputElement>(null);
   const editor = useEditor({
-    extensions: extensionsFor(note.type),
+    extensions: extensionsFor(note.type, () => titleInput.current?.focus()),
     content: note.content,
     editorProps: { attributes: { "aria-label": "Note text" } },
     onUpdate: ({ editor }) => saveSoon(note.id, { content: editor.getJSON() }),
@@ -49,7 +50,9 @@ export function NotePage({ note, grow, onDelete }: Props) {
         target = pos + 1;
       }
     });
-    editor.commands.focus(target ?? "start");
+    editor.commands.setTextSelection(target ?? 1);
+    // Tiptap's own focus command waits a frame, and fast typing would land in the title.
+    editor.view.focus();
   };
 
   return (
@@ -115,6 +118,7 @@ export function NotePage({ note, grow, onDelete }: Props) {
         <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule">
           <div className="ruled-paper flex min-h-full flex-col pt-8 pr-5 pb-8 pl-14">
             <input
+              ref={titleInput}
               type="text"
               aria-label="Title"
               placeholder="Title"
@@ -125,7 +129,8 @@ export function NotePage({ note, grow, onDelete }: Props) {
                 saveSoon(note.id, { title: event.target.value });
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                const next = event.key === "Enter" || (event.key === "Tab" && !event.shiftKey);
+                if (next && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   startWriting();
                 }

@@ -7,13 +7,15 @@ import type { NoteType } from "../lib/noteTypes";
 import { sectionHints } from "../lib/templates";
 import { ChecklistItem, DoneLast } from "./checklist";
 import { Reviewer } from "./reviewer";
+import { SectionTab } from "./sectionTab";
 
 const emptyHints: Partial<Record<NoteType, string>> = {
   prompt: "Write your prompt",
   reviewer: "term :: answer",
 };
 
-export function extensionsFor(type: NoteType): Extensions {
+/** `focusTitle` runs on Shift+Tab in the first section. */
+export function extensionsFor(type: NoteType, focusTitle = () => {}): Extensions {
   return [
     StarterKit.configure({ link: false, trailingNode: false }),
     Highlight,
@@ -35,6 +37,7 @@ export function extensionsFor(type: NoteType): Extensions {
         return untouched && pos === 0 ? (emptyHints[type] ?? "Start writing") : "";
       },
     }),
+    SectionTab.configure({ onBeforeFirst: focusTitle }),
     ...(type === "todo" || type === "grocery" ? [DoneLast] : []),
     ...(type === "reviewer" ? [Reviewer] : []),
   ];
