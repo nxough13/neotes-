@@ -21,6 +21,9 @@ function setStatus(next: SaveStatus) {
   listeners.forEach((listener) => listener());
 }
 
+/** Whether something typed in this note is not in the database yet. */
+export const hasUnsaved = (id: string) => pending.has(id);
+
 /** Saves once typing has paused for half a second. */
 export function saveSoon(id: string, changes: NoteChanges) {
   if (pending.size === 0) waitingSince = Date.now();

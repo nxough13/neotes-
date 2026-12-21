@@ -6,11 +6,13 @@ import "@fontsource-variable/dm-sans";
 import "./index.css";
 import App from "./App";
 import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
+import { startCloud } from "./lib/cloud";
 import { removeExpired } from "./lib/db";
 
 saveOnLeave();
 await rescueUnsaved().catch(console.error);
-void removeExpired().catch(console.error);
+await removeExpired().catch(console.error);
+startCloud();
 // Asks Windows' web view not to clear the notes when the disk is nearly full.
 void navigator.storage?.persist?.();
 

@@ -34,6 +34,12 @@ function summary({ type, content }: Note): string {
   return plural(countWords(content), "word");
 }
 
+/** The other version of a note that was changed on two devices at once. */
+const rivalOf = (note: Note, notes: Note[]) =>
+  notes.find(
+    (other) => !other.deletedAt && (other.id === note.conflictOf || other.conflictOf === note.id),
+  );
+
 export default function App() {
   const notes = useLiveQuery(() => db.notes.toArray());
   // Wait for the notes, so a remembered open note does not flash the home screen first.
@@ -186,6 +192,8 @@ function Neotes({ notes }: { notes: Note[] }) {
                   <NotePage
                     key={active.type}
                     note={active}
+                    rival={rivalOf(active, notes)}
+                    onOpen={openNote}
                     grow={!panel.expanded}
                     onDelete={(note) => void moveToTrash(note)}
                   />

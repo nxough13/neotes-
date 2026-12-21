@@ -3,10 +3,11 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { CaseSensitive, Pin, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { extensionsFor } from "../editor/extensions";
-import { saveNow, saveSoon, useSaveStatus } from "../lib/autosave";
+import { hasUnsaved, saveNow, saveSoon, useSaveStatus } from "../lib/autosave";
 import { toChecklist, toPlain } from "../lib/convert";
 import { isUntouched, snapshot, updateNote, type Note, type NoteVersion } from "../lib/db";
 import { exportNote } from "../lib/exportNote";
+import { same } from "../lib/same";
 import { noteTypes } from "../lib/noteTypes";
 import { FindBar } from "./FindBar";
 import { FormatBar } from "./FormatBar";
@@ -17,13 +18,20 @@ import { TypeBar } from "./TypeBar";
 
 const statusText = { saved: "Saved", saving: "Saving", error: "Not saved, will try again" };
 
-type Props = { note: Note; grow: boolean; onDelete: (note: Note) => void };
+type Props = {
+  note: Note;
+  /** The other version, when this note was changed on two devices at once. */
+  rival?: Note;
+  grow: boolean;
+  onDelete: (note: Note) => void;
+  onOpen: (id: string) => void;
+};
 
 /**
- * Give it a key with the note's id and type: the text is read once, then the editor is the
- * newest copy.
+ * Give it a key with the note's id and type. While someone types, the editor is the newest copy;
+ * changes from another device or the history are taken in between.
  */
-export function NotePage({ note, grow, onDelete }: Props) {
+export function NotePage({ note, rival, grow, onDelete, onOpen }: Props) {
   const [title, setTitle] = useState(note.title);
   const [showFormat, setShowFormat] = useState(false);
   /** How often Ctrl+F was pressed since the find bar opened. 0 is closed. */
@@ -55,6 +63,22 @@ export function NotePage({ note, grow, onDelete }: Props) {
     const timer = setTimeout(() => setMessage(""), 3000);
     return () => clearTimeout(timer);
   }, [message]);
+
+  useEffect(() => {
+    if (hasUnsaved(note.id)) return;
+    setTitle(note.title);
+    if (!note.content || same(note.content, editor.getJSON())) return;
+    const { from } = editor.state.selection;
+    editor.commands.setContent(note.content, { emitUpdate: false });
+    editor.commands.setTextSelection(Math.min(from, editor.state.doc.content.size));
+  }, [editor, note.id, note.title, note.content]);
+
+  /** Settles a note that was changed on two devices. */
+  const settle = async (rival: Note, keepRival: boolean) => {
+    const copy = note.conflictOf ? note : rival;
+    await updateNote(copy.id, { conflictOf: null });
+    if (!keepRival) await updateNote(rival.id, { deletedAt: Date.now() });
+  };
 
   const exportAs = async (extension: "txt" | "md") => {
     try {
@@ -146,6 +170,29 @@ export function NotePage({ note, grow, onDelete }: Props) {
               onExport={(extension) => void exportAs(extension)}
             />
           </div>
+          {rival && (
+            <div className="mb-3 rounded-button border-2 border-ink bg-orange p-2.5 text-sm text-on-type">
+              <p className="mb-2">This note was changed on two devices at the same time.</p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["See the other", () => onOpen(rival.id)],
+                    ["Keep only this", () => void settle(rival, false)],
+                    ["Keep both", () => void settle(rival, true)],
+                  ] as const
+                ).map(([label, action]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={action}
+                    className="h-9 rounded-button border-2 border-on-type bg-blank px-2.5 font-medium"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {finding > 0 && <FindBar editor={editor} focusCount={finding} onClose={() => setFinding(0)} />}
           <TypeBar note={note} editor={editor} />
           <AnimatePresence initial={false}>

@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Corner } from "../lib/panel";
 import type { Look, Theme } from "../lib/theme";
 import { Sheet } from "./Sheet";
+import { SyncSettings } from "./SyncSettings";
 
 const themes: Record<Theme, string> = { dark: "Dark", light: "Light", system: "Follow Windows" };
 
@@ -86,6 +87,8 @@ export function SettingsSheet({ look, corner, onDock, onClose }: Props) {
             )}
           </span>
         </label>
+
+        <SyncSettings />
 
         <section>
           <h3 className="mb-1 font-medium">Keyboard shortcuts</h3>

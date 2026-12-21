@@ -33,7 +33,13 @@ This makes the installer in `src-tauri/target/release/bundle/nsis/`. Quit any ru
 
 ## Where notes are kept
 
-Notes are stored on the laptop, inside the app's own web view (IndexedDB), and nowhere else until sync arrives. `npm run tauri dev` and the installed app keep **separate** notes, so notes written in one do not show in the other.
+Notes are stored on the laptop, inside the app's own web view (IndexedDB), and also online once you sign in under Settings > Sync. `npm run tauri dev` and the installed app keep **separate** notes, so notes written in one do not show in the other.
+
+## Sync
+
+Sync needs a Supabase project. Run `supabase/schema.sql` in its SQL Editor, add `http://127.0.0.1:43110` (the app) and `http://localhost:1420` (`npm run dev`) to its Redirect URLs, and put its URL and publishable key in `src/lib/cloudConfig.ts`. Until then the Sync setting is hidden.
+
+Notes are always saved on the device first. `src/lib/sync.ts` sends and fetches changes and combines edits from two devices, `src/lib/cloud.ts` talks to Supabase, and `src-tauri/src/sign_in.rs` receives the sign-in link. Note history stays on each device.
 
 ## Where things are
 

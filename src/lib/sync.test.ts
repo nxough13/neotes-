@@ -1,0 +1,171 @@
+import "fake-indexeddb/auto";
+import Dexie from "dexie";
+import { beforeEach, expect, test } from "vitest";
+import { createNote, db, updateNote, type Note } from "./db";
+import { sync, type Remote, type Row } from "./sync";
+
+const text = (value: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text: value }] }],
+});
+
+/** Behaves like supabase/schema.sql, which has its own test. */
+class Server implements Remote {
+  rows = new Map<string, Row>();
+  get rev() {
+    return Math.max(0, ...[...this.rows.values()].map((row) => row.rev));
+  }
+  async changesAfter(rev: number) {
+    return structuredClone(
+      [...this.rows.values()].filter((row) => row.rev > rev).sort((a, b) => a.rev - b.rev),
+    ).slice(0, 2);
+  }
+  async save(id: string, data: Note | null, baseRev: number) {
+    const row = this.rows.get(id);
+    if ((row?.rev ?? 0) !== baseRev) {
+      return { saved: false, rev: row?.rev ?? 0, data: structuredClone(row?.data ?? null) };
+    }
+    const rev = this.rev + 1;
+    this.rows.set(id, { id, rev, data: structuredClone(data) });
+    return { saved: true, rev, data: null };
+  }
+}
+
+const tables = () => [db.notes, db.noteVersions, db.synced, db.syncState];
+type Device = Record<string, unknown[]>;
+let server: Server;
+
+/** Runs `work` as another device: the same database code with that device's own contents. */
+async function on<T>(device: Device, work: () => Promise<T>): Promise<T> {
+  for (const table of tables()) {
+    await table.clear();
+    await (table as Dexie.Table).bulkAdd(device[table.name] ?? []);
+  }
+  const result = await work();
+  for (const table of tables()) device[table.name] = await table.toArray();
+  return result;
+}
+const syncNow = () => sync(server, "me");
+const notesOn = (device: Device) => device.notes as Note[];
+const tick = () => new Promise((resolve) => setTimeout(resolve, 3));
+
+/** Two devices that both have the note "Plan". */
+async function sharedNote() {
+  const [laptop, phone]: Device[] = [{}, {}];
+  const id = await on(laptop, async () => {
+    const id = await createNote("note");
+    await tick();
+    await updateNote(id, { title: "Plan", content: text("start") });
+    await syncNow();
+    return id;
+  });
+  await on(phone, syncNow);
+  await tick();
+  return { laptop, phone, id };
+}
+
+beforeEach(() => {
+  server = new Server();
+});
+
+test("notes reach the other device, and nothing is sent twice", async () => {
+  const { laptop, phone } = await sharedNote();
+  await on(laptop, async () => {
+    for (const title of ["a", "b", "c"]) await createNote("todo", { title }).then(async (id) => {
+      await tick();
+      await updateNote(id, { pinned: true });
+    });
+    await createNote("note"); // Opened and never used, so it stays here.
+    await syncNow();
+  });
+  await on(phone, syncNow);
+  expect(notesOn(phone).map((note) => note.title).sort()).toEqual(["Plan", "a", "b", "c"]);
+  const { rev } = server;
+  await on(phone, syncNow);
+  await on(laptop, syncNow);
+  expect(server.rev).toBe(rev);
+});
+
+test("changes to different parts of a note are combined", async () => {
+  const { laptop, phone, id } = await sharedNote();
+  await on(laptop, () => updateNote(id, { content: text("laptop") }));
+  await on(phone, async () => {
+    await updateNote(id, { pinned: true, title: "Plan #trip" });
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  await on(phone, syncNow);
+  for (const device of [laptop, phone]) {
+    expect(notesOn(device)).toMatchObject([
+      { title: "Plan #trip", pinned: true, content: text("laptop"), tags: ["trip"] },
+    ]);
+  }
+});
+
+test("the same text changed on two devices keeps both versions, on both devices", async () => {
+  const { laptop, phone, id } = await sharedNote();
+  await on(laptop, () => updateNote(id, { content: text("laptop") }));
+  await on(phone, async () => {
+    await updateNote(id, { content: text("phone") });
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  await on(phone, syncNow);
+  await on(laptop, syncNow);
+  for (const device of [laptop, phone]) {
+    expect(notesOn(device)).toHaveLength(2);
+    expect(notesOn(device).find((note) => note.id === id)?.content).toEqual(text("laptop"));
+    expect(notesOn(device).find((note) => note.id !== id)).toMatchObject({
+      conflictOf: id,
+      content: text("phone"),
+    });
+  }
+});
+
+test("the same change on both devices is not a clash", async () => {
+  const { laptop, phone, id } = await sharedNote();
+  await on(laptop, () => updateNote(id, { content: text("same") }));
+  await on(phone, async () => {
+    await updateNote(id, { content: text("same") });
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  expect(notesOn(laptop)).toHaveLength(1);
+});
+
+test("a note deleted for good disappears everywhere, unless it was changed meanwhile", async () => {
+  const { laptop, phone, id } = await sharedNote();
+  await on(laptop, async () => {
+    await db.notes.delete(id);
+    await syncNow();
+  });
+  const changed = structuredClone(phone);
+  await on(phone, syncNow);
+  expect(notesOn(phone)).toEqual([]);
+
+  await on(changed, async () => {
+    await updateNote(id, { content: text("still needed") });
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  expect(notesOn(laptop)).toMatchObject([{ content: text("still needed") }]);
+});
+
+test("writing in a note brings it back from the other device's Trash", async () => {
+  const { laptop, phone, id } = await sharedNote();
+  await on(phone, () => updateNote(id, { content: text("more") }));
+  await on(laptop, async () => {
+    await updateNote(id, { deletedAt: Date.now() });
+    await syncNow();
+  });
+  await on(phone, syncNow);
+  await on(laptop, syncNow);
+  expect(notesOn(laptop)).toMatchObject([{ deletedAt: null, content: text("more") }]);
+});
+
+test("another account gets the notes on this device, not the other account's revs", async () => {
+  const { laptop } = await sharedNote();
+  server = new Server();
+  await on(laptop, () => sync(server, "someone else"));
+  expect(server.rows.size).toBe(1);
+});

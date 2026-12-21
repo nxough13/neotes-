@@ -1,6 +1,7 @@
 mod export;
 mod panel;
 mod placement;
+mod sign_in;
 mod tray;
 
 use tauri::{Manager, WindowEvent};
@@ -47,6 +48,7 @@ pub fn run() {
             tray::autostart_state,
             tray::autostart_set,
             export::export_note,
+            sign_in::sign_in_wait,
         ])
         .setup(move |app| {
             let handle = app.handle();

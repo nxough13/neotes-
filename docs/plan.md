@@ -58,7 +58,7 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 
 ## Phase 5: account and sync (1 to 2 weeks)
 1. Supabase project: `notes` table mirroring Dexie, row level security (each user sees only their notes).
-2. Passwordless sign-in: Google and email one-time code.
+2. Passwordless sign-in: a link by email first (free Supabase projects cannot send codes since June 2026), then Google.
 3. Sync worker: push local changes, pull remote ones, live updates via Supabase Realtime.
 4. Conflicts: keep both versions and let you pick.
 5. Setting to turn sync off.

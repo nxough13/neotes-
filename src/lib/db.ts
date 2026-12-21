@@ -16,6 +16,8 @@ export type Note = {
   tags: string[];
   /** Reviewers only, as yyyy-mm-dd. */
   examDate?: string | null;
+  /** Set on the other version of a note that was changed on two devices at once: that note's id. */
+  conflictOf?: string | null;
   createdAt: number;
   updatedAt: number;
   /** Set while the note is in the Trash. */
@@ -33,9 +35,17 @@ export type NoteVersion = {
   savedAt: number;
 };
 
+/** What this device and the online copy last agreed on, to tell who changed what. */
+export type SyncedNote = { id: string; rev: number; base: Note | null };
+
+/** One row: the account, and the last online change this device has seen. */
+export type SyncState = { key: "state"; userId: string; cursor: number };
+
 export const db = new Dexie("neotes") as Dexie & {
   notes: EntityTable<Note, "id">;
   noteVersions: EntityTable<NoteVersion, "id">;
+  synced: EntityTable<SyncedNote, "id">;
+  syncState: EntityTable<SyncState, "key">;
 };
 
 // Only the fields used for lookups are listed. To change this, add a version(2).
@@ -46,6 +56,8 @@ db.version(1).stores({
 
 // Finds a note's newest older copy without reading all of them.
 db.version(2).stores({ noteVersions: "id, noteId, savedAt, [noteId+savedAt]" });
+
+db.version(3).stores({ synced: "id", syncState: "key" });
 
 const VERSION_GAP_MS = 10 * 60_000;
 const KEEP_MS = 30 * 24 * 60 * 60_000;
@@ -96,7 +108,7 @@ export async function snapshot(id: string) {
 }
 
 /** Skips the copy if there is one from less than `gap` ago, or nothing has changed since. */
-async function keepVersion(note: Note, gap: number) {
+export async function keepVersion(note: Note, gap: number) {
   const newest = await versions(note.id).first();
   if (newest && note.updatedAt - newest.savedAt <= gap) return;
   await db.noteVersions.add({
