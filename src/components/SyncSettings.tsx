@@ -13,8 +13,8 @@ export const syncStatusText: Record<Cloud["status"], string> = {
   idle: "Waiting to sync",
   syncing: "Syncing",
   synced: "Everything is synced",
-  offline: "Offline. Your notes are saved here and will sync later.",
-  error: "Could not sync. Your notes are saved here, and Neotes will try again.",
+  offline: "Offline. Your neotes are saved here and will sync later.",
+  error: "Could not sync. Your neotes are saved here, and Neotes will try again.",
 };
 
 const button = "h-10 rounded-button border-2 border-ink px-3 font-bold";
@@ -55,7 +55,7 @@ export function SyncSettings() {
             <span>
               Sync this device
               <span role="status" className="block text-sm font-normal">
-                {cloud.enabled ? syncStatusText[cloud.status] : "Off. Notes stay only on this device."}
+                {cloud.enabled ? syncStatusText[cloud.status] : "Off. Neotes stay only on this device."}
               </span>
             </span>
           </label>
@@ -68,7 +68,7 @@ export function SyncSettings() {
           <p className="text-sm wrap-anywhere">
             {pendingEmail
               ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`
-              : "Sign in to get your notes on your other devices too. Any email address works."}
+              : "Sign in to get your neotes on your other devices too. Any email address works."}
           </p>
           <div className="flex gap-2">
             <input

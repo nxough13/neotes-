@@ -1,30 +1,49 @@
 import { useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { motion } from "motion/react";
-import { noteTypes } from "../lib/noteTypes";
+import { noteTypes, type NoteType } from "../lib/noteTypes";
 import { sectionHints, templates, type Template } from "../lib/templates";
+import { startVault } from "../lib/vault";
+import { AccountPicker } from "./AccountPicker";
 import { Sheet } from "./Sheet";
 
-type NewType = keyof typeof templates;
+type TemplateType = keyof typeof templates;
+type NewType = TemplateType | "password";
 
-type Props = { onCreate: (type: NewType, template: Template) => void; onClose: () => void };
+const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "password", "website", "blank"];
+
+export type NewNote = Pick<Template, "title" | "content"> & { deviceOnly?: boolean };
+
+type Props = { onCreate: (type: NoteType, start: NewNote) => void; onClose: () => void };
 
 /** The "+" flow: pick a type, then a template. */
 export function NewNoteSheet({ onCreate, onClose }: Props) {
   const [type, setType] = useState<NewType | null>(null);
 
   const pick = (type: NewType) => {
-    if (templates[type].length === 1) onCreate(type, templates[type][0]);
+    if (type !== "password" && templates[type].length === 1) onCreate(type, templates[type][0]);
     else setType(type);
   };
 
   return (
     <Sheet
-      title={type ? `Pick a ${noteTypes[type].label.toLowerCase()} template` : "What are you making?"}
+      title={
+        type === "password"
+          ? "New Passwords neote"
+          : type
+            ? `Pick a ${noteTypes[type].label.toLowerCase()} template`
+            : "What are you making?"
+      }
       onBack={type ? () => setType(null) : undefined}
       onClose={onClose}
     >
-      {type ? (
+      {type === "password" ? (
+        <AccountPicker
+          onCreate={(names) =>
+            onCreate("password", { title: "My accounts", content: startVault(names), deviceOnly: true })
+          }
+        />
+      ) : type ? (
         <ul key={type} className="grid grid-cols-2 gap-3">
           {templates[type].map((template, index) => (
             <motion.li
@@ -48,7 +67,7 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
         </ul>
       ) : (
         <ul className="grid grid-cols-2 gap-3">
-          {(Object.keys(templates) as NewType[]).map((option, index) => (
+          {newTypes.map((option, index) => (
             <li key={option}>
               <button
                 type="button"

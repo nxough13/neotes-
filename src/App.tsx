@@ -1,22 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
+import { PasswordsPage } from "./components/PasswordsPage";
+import { Planner } from "./components/Planner";
 import { SearchSheet } from "./components/SearchSheet";
 import { syncStatusText } from "./components/SyncSettings";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
+import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { useCloud } from "./lib/cloud";
 import { createNote, db, updateNote, type Note } from "./lib/db";
 import { countPairs, countTasks, countWords, toText } from "./lib/noteText";
 import { useOpenNotes } from "./lib/openNotes";
 import { usePanel } from "./lib/panel";
+import { findTasks } from "./lib/planner";
 import { useLook } from "./lib/theme";
+import { markOpened } from "./lib/unopened";
+import { useNow } from "./lib/useNow";
+import { vaultAttrs } from "./lib/vault";
+import { websitesIn } from "./lib/websites";
 
 const UNDO_MS = 10_000;
 
@@ -27,6 +35,8 @@ function summary({ type, content }: Note): string {
     const { total, done } = countTasks(content);
     return plural(total - done, "item") + " left";
   }
+  if (type === "password") return plural(vaultAttrs(content).count, "account");
+  if (type === "website") return plural(websitesIn(content).length, "link");
   if (type === "reviewer") return plural(countPairs(content), "term");
   if (type === "prompt") {
     const { length } = toText(content);
@@ -55,7 +65,29 @@ function Neotes({ notes }: { notes: Note[] }) {
   const cloudText = cloud.enabled ? syncStatusText[cloud.status] : "Sync is off";
   const CloudIcon =
     !cloud.enabled || cloud.status === "offline" ? CloudOff : cloud.status === "error" ? CloudAlert : Cloud;
-  const { tabs, active, openNote, goHome, closeTab } = useOpenNotes(notes);
+  const open = useOpenNotes(notes);
+  const { tabs, active, closeTab } = open;
+  const [planning, setPlanning] = useState(false);
+  const now = useNow();
+  const tasks = useMemo(() => findTasks(notes), [notes]);
+  const openNote = (id: string) => {
+    setPlanning(false);
+    open.openNote(id);
+  };
+  const goHome = () => {
+    setPlanning(false);
+    open.goHome();
+  };
+  const openPlanner = () => {
+    void saveNow();
+    setPlanning(true);
+  };
+
+  const activeId = active?.id;
+  useEffect(() => {
+    if (activeId) markOpened([activeId]).catch(console.error);
+  }, [activeId]);
+
   const [sheet, setSheet] = useState<"new" | "search" | "settings" | null>(null);
   const [trashed, setTrashed] = useState<Note | null>(null);
 
@@ -64,6 +96,8 @@ function Neotes({ notes }: { notes: Note[] }) {
     const timer = setTimeout(() => setTrashed(null), UNDO_MS);
     return () => clearTimeout(timer);
   }, [trashed]);
+
+  const Page = active?.type === "password" ? PasswordsPage : active?.type === "website" ? WebsitesPage : NotePage;
 
   // Tabs slide the way you move along them, like turning a page.
   const position = tabs.findIndex((note) => note.id === active?.id);
@@ -118,10 +152,11 @@ function Neotes({ notes }: { notes: Note[] }) {
         }
         if (event.shiftKey) return;
         if (key === "n") return () => setSheet("new");
-        if (key === "k" || (key === "f" && !active)) return () => setSheet("search");
+        if (key === "k" || (key === "f" && (planning || !active))) return () => setSheet("search");
+        if (key === "p") return openPlanner;
         if (key === ",") return () => setSheet("settings");
         if (key === "e") return resize;
-        if (key === "w") return () => active && closeTab(active.id);
+        if (key === "w") return () => (planning ? setPlanning(false) : active && closeTab(active.id));
       };
       const action = run();
       if (!action) return;
@@ -137,10 +172,15 @@ function Neotes({ notes }: { notes: Note[] }) {
   const home = (
     <Home
       notes={notes}
-      activeId={active?.id ?? null}
-      grow={!panel.expanded}
+      tasks={tasks}
+      now={now}
+      activeId={planning ? null : (active?.id ?? null)}
+      grow={!panel.expanded && !planning}
       onOpen={openNote}
+      // The first one ends up in front.
+      onOpenAll={(ids) => [...ids].reverse().forEach(openNote)}
       onNew={() => setSheet("new")}
+      onPlanner={openPlanner}
     />
   );
 
@@ -152,11 +192,14 @@ function Neotes({ notes }: { notes: Note[] }) {
           data-tauri-drag-region
           className="flex shrink-0 cursor-grab items-center gap-2 border-b-2 border-ink px-4 py-3"
         >
-          {active && !panel.expanded && <IconButton icon={ArrowLeft} label="All notes" onClick={goHome} />}
+          {(active || planning) && !panel.expanded && <IconButton icon={ArrowLeft} label="All neotes" onClick={goHome} />}
           <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
             neotes<span className="text-accent">.</span>
           </h1>
-          <IconButton icon={Search} label="Search all notes (Ctrl+K)" onClick={() => setSheet("search")} />
+          <IconButton icon={Search} label="Search all neotes (Ctrl+K)" onClick={() => setSheet("search")} />
+          {panel.expanded && !planning && (
+            <IconButton icon={CalendarDays} label="Planner (Ctrl+P)" onClick={openPlanner} />
+          )}
           <IconButton
             icon={panel.floating ? Pin : Layers2}
             label={
@@ -177,16 +220,20 @@ function Neotes({ notes }: { notes: Note[] }) {
 
         <LayoutGroup>
           <div inert={sheet !== null} className="flex min-h-0 flex-1">
-            {(panel.expanded || !active) && (
+            {(panel.expanded || (!active && !planning)) && (
               <section
-                aria-label="Notes"
+                aria-label="Neotes"
                 className={panel.expanded ? "w-80 shrink-0 border-r-2 border-ink" : "min-w-0 flex-1"}
               >
                 {home}
               </section>
             )}
-            {active ? (
-              <section aria-label="Open note" className="flex min-w-0 flex-1 flex-col">
+            {planning ? (
+              <section aria-label="Planner" className="min-w-0 flex-1">
+                <Planner tasks={tasks} now={now} onOpenNote={openNote} />
+              </section>
+            ) : active ? (
+              <section aria-label="Open neote" className="flex min-w-0 flex-1 flex-col">
                 <Tabs tabs={tabs} activeId={active.id} onOpen={openNote} onClose={closeTab} />
                 <motion.div
                   key={active.id}
@@ -195,7 +242,7 @@ function Neotes({ notes }: { notes: Note[] }) {
                   transition={{ duration: 0.18 }}
                   className="min-h-0 flex-1"
                 >
-                  <NotePage
+                  <Page
                     key={active.type}
                     note={active}
                     rival={rivalOf(active, notes)}
@@ -207,8 +254,8 @@ function Neotes({ notes }: { notes: Note[] }) {
               </section>
             ) : (
               panel.expanded && (
-                <section aria-label="Open note" className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14">
-                  <p className="leading-8">Open a note, or press + to write one.</p>
+                <section aria-label="Open neote" className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14">
+                  <p className="leading-8">Open a neote, or press + to write one.</p>
                 </section>
               )
             )}
@@ -269,7 +316,7 @@ function Neotes({ notes }: { notes: Note[] }) {
           className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs"
         >
           <span className="shrink-0">
-            {active ? summary(active) : plural(noteCount, "note")}
+            {active && !planning ? summary(active) : plural(noteCount, "neote")}
           </span>
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0

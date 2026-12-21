@@ -1,16 +1,25 @@
 import { useState } from "react";
-import { Pin, Plus, RotateCcw } from "lucide-react";
-import { motion } from "motion/react";
+import { Lock, Pin, Plus, RotateCcw } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { brands } from "../lib/brands";
 import { updateNote, type Note } from "../lib/db";
 import { examCountdown } from "../lib/dates";
 import { countTasks, noteLines } from "../lib/noteText";
 import { colorOf, noteTypes } from "../lib/noteTypes";
+import type { Task } from "../lib/planner";
 import { sorts, type Sort } from "../lib/search";
+import { findUnopened, useOpened, useReminder } from "../lib/unopened";
+import { vaultAttrs } from "../lib/vault";
+import { websitesIn } from "../lib/websites";
+import { BrandLogo } from "./BrandLogo";
+import { FilterRow } from "./FilterRow";
+import { TodayStrip } from "./TodayStrip";
+import { UnopenedAlert } from "./UnopenedAlert";
 
 type Filter = { name: string; empty: string; shows: (note: Note) => boolean };
 
 const filters: Filter[] = [
-  { name: "All", empty: "No notes yet. Press + to write one.", shows: (n) => !n.deletedAt },
+  { name: "All", empty: "No neotes yet. Press + to write one.", shows: (n) => !n.deletedAt },
   {
     name: "To-do",
     empty: "No to-do lists yet.",
@@ -19,17 +28,19 @@ const filters: Filter[] = [
   { name: "Words", empty: "No word lists yet.", shows: (n) => !n.deletedAt && n.type === "word" },
   { name: "Reviewer", empty: "No reviewers yet.", shows: (n) => !n.deletedAt && n.type === "reviewer" },
   { name: "Prompts", empty: "No prompts yet.", shows: (n) => !n.deletedAt && n.type === "prompt" },
+  { name: "Passwords", empty: "No passwords yet.", shows: (n) => !n.deletedAt && n.type === "password" },
+  { name: "Websites", empty: "No websites yet.", shows: (n) => !n.deletedAt && n.type === "website" },
   {
     name: "Pinned",
-    empty: "Nothing pinned. Open a note and press the pin.",
+    empty: "Nothing pinned. Open a neote and press the pin.",
     shows: (n) => !n.deletedAt && n.pinned,
   },
-  { name: "Trash", empty: "The Trash is empty. Deleted notes stay here for 30 days.", shows: (n) => Boolean(n.deletedAt) },
+  { name: "Trash", empty: "The Trash is empty. Deleted neotes stay here for 30 days.", shows: (n) => Boolean(n.deletedAt) },
 ];
 
 const tagFilter = (tag: string): Filter => ({
   name: `#${tag}`,
-  empty: `No notes with #${tag}.`,
+  empty: `No neotes with #${tag}.`,
   shows: (note) => !note.deletedAt && note.tags.includes(tag),
 });
 
@@ -42,50 +53,49 @@ function savedSort(): Sort {
 
 type Props = {
   notes: Note[];
+  tasks: Task[];
+  now: Date;
   activeId: string | null;
   /** Tiles grow into the page only when the page takes their place. */
   grow: boolean;
   onOpen: (id: string) => void;
+  onOpenAll: (ids: string[]) => void;
   onNew: () => void;
+  onPlanner: () => void;
 };
 
-export function Home({ notes, activeId, grow, onOpen, onNew }: Props) {
-  const [filter, setFilter] = useState(filters[0]);
+export function Home({ notes, tasks, now, activeId, grow, onOpen, onOpenAll, onNew, onPlanner }: Props) {
+  const [filterName, setFilterName] = useState("All");
   const [sort, setSort] = useState(savedSort);
+  const tags = [...new Set(notes.flatMap((note) => (note.deletedAt ? [] : note.tags)))].sort();
+  const options = [...filters, ...tags.map(tagFilter)];
+  const filter = options.find((option) => option.name === filterName) ?? filters[0];
   const shown = notes
     .filter(filter.shows)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || sorts[sort].compare(a, b));
-  const tags = [...new Set(notes.flatMap((note) => (note.deletedAt ? [] : note.tags)))].sort();
 
-  const chip = (option: Filter) => (
-    <button
-      key={option.name}
-      type="button"
-      aria-pressed={option.name === filter.name}
-      onClick={() => setFilter(option)}
-      className={`h-9 shrink-0 rounded-full border-2 border-ink px-3 text-sm font-medium ${
-        option.name === filter.name ? "bg-ink text-surface" : "bg-surface"
-      }`}
-    >
-      {option.name}
-    </button>
-  );
+  const reminder = useReminder();
+  const opened = useOpened();
+  const unopened =
+    reminder?.on && opened && now.getTime() >= reminder.snoozedUntil
+      ? findUnopened(notes, opened, reminder.days, now.getTime()).filter(({ note }) => note.id !== activeId)
+      : [];
 
   return (
-    <div className="relative flex h-full flex-col">
-      <div role="group" aria-label="Show" className="flex shrink-0 flex-wrap gap-2 px-4 pt-4">
-        {filters.map(chip)}
-      </div>
-      <div className="flex shrink-0 items-center gap-2 px-4 pt-2">
+    <div className="relative flex h-full flex-col overflow-hidden">
+      <FilterRow options={options.map((option) => option.name)} value={filter.name} onPick={setFilterName} />
+      <TodayStrip tasks={tasks} now={now} onOpen={onPlanner} />
+
+      <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto px-4 pb-24">
         <select
-          aria-label="Sort notes"
-          title="Sort notes"
+          aria-label="Sort neotes"
+          title="Sort neotes"
           value={sort}
           onChange={(event) => {
             setSort(event.target.value as Sort);
             localStorage.setItem(SORT_KEY, event.target.value);
           }}
-          className="h-9 shrink-0 rounded-button border-2 border-ink bg-surface px-2 text-sm font-medium"
+          className="mb-1 -ml-1 block h-8 rounded-button bg-surface text-xs font-medium"
         >
           {(Object.keys(sorts) as Sort[]).map((option) => (
             <option key={option} value={option}>
@@ -93,15 +103,9 @@ export function Home({ notes, activeId, grow, onOpen, onNew }: Props) {
             </option>
           ))}
         </select>
-        <div role="group" aria-label="Tags" className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none]">
-          {tags.map((tag) => chip(tagFilter(tag)))}
-        </div>
-      </div>
-
-      <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto p-4 pb-24">
         {shown.length === 0 && <p>{filter.empty}</p>}
         {filter.name === "Trash" && shown.length > 0 && (
-          <p className="mb-3 text-sm">Deleted notes stay here for 30 days.</p>
+          <p className="mb-3 text-sm">Deleted neotes stay here for 30 days.</p>
         )}
         <ul className="grid grid-cols-2 gap-3">
           {shown.map((note) => (
@@ -114,13 +118,17 @@ export function Home({ notes, activeId, grow, onOpen, onNew }: Props) {
 
       <button
         type="button"
-        aria-label="New note"
-        title="New note"
+        aria-label="New neote"
+        title="New neote (Ctrl+N)"
         onClick={onNew}
         className="absolute right-5 bottom-5 grid size-14 place-items-center rounded-tile border-[2.5px] border-ink bg-accent text-on-type shadow-button transition-[translate,box-shadow] duration-100 active:translate-0.5 active:shadow-pressed"
       >
         <Plus size={28} strokeWidth={3} aria-hidden />
       </button>
+
+      <AnimatePresence>
+        {unopened.length > 0 && <UnopenedAlert unopened={unopened} onOpenAll={onOpenAll} />}
+      </AnimatePresence>
     </div>
   );
 }
@@ -154,6 +162,8 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
               {tasks.done} of {tasks.total}
             </span>
           )}
+          {note.type === "website" && <span className="normal-case">{websitesIn(note.content).length} links</span>}
+          {note.type === "password" && <Lock size={11} strokeWidth={3} aria-label="Needs your PIN" />}
           {note.type === "reviewer" && note.examDate && (
             <span className="truncate normal-case">Exam {examCountdown(note.examDate).toLowerCase()}</span>
           )}
@@ -164,6 +174,7 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
         </span>
         {!inTrash && (
           <span className="mt-1 block text-sm leading-snug">
+            {note.type === "password" && <Logos note={note} />}
             {lines.map((line, index) => (
               <span key={index} className="flex items-center gap-1.5">
                 {line.checked !== undefined && (
@@ -188,5 +199,18 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
         </button>
       )}
     </div>
+  );
+}
+
+/** The logos of the accounts inside, as far as they fit. */
+function Logos({ note }: { note: Note }) {
+  const ids = vaultAttrs(note.content).brands.slice(0, 5);
+  if (ids.length === 0) return null;
+  return (
+    <span className="mb-1 flex gap-1 [--color-ink:var(--color-on-type)]">
+      {ids.map((id) => (
+        <BrandLogo key={id} name={brands.find((brand) => brand.id === id)?.name ?? "?"} size={22} />
+      ))}
+    </span>
   );
 }

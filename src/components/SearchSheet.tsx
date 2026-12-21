@@ -12,11 +12,11 @@ export function SearchSheet({ notes, onOpen, onClose }: Props) {
   const results = searchNotes(notes, query).slice(0, 30);
 
   return (
-    <Sheet title="Search all notes" onClose={onClose}>
+    <Sheet title="Search all neotes" onClose={onClose}>
       <input
         type="text"
         autoFocus
-        aria-label="Search all notes"
+        aria-label="Search all neotes"
         placeholder="Words or #tag"
         value={query}
         onChange={(event) => {
@@ -53,7 +53,7 @@ export function SearchSheet({ notes, onOpen, onClose }: Props) {
             </button>
           </li>
         ))}
-        {query.trim() && results.length === 0 && <li>No notes match.</li>}
+        {query.trim() && results.length === 0 && <li>No neotes match.</li>}
       </ul>
     </Sheet>
   );

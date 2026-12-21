@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { KeyRound, Lock, Plus, Search } from "lucide-react";
+import { hasUnsaved, saveSoon } from "../lib/autosave";
+import { quickBrands } from "../lib/brands";
+import { db } from "../lib/db";
+import { CLEAR_AFTER_SECONDS, copySecret } from "../lib/secretCopy";
+import {
+  changePin,
+  createPin,
+  eraseVault,
+  keepUnlocked,
+  lockVault,
+  newAccount,
+  seal,
+  unlockVault,
+  unseal,
+  useVaultOpen,
+  vaultAttrs,
+  type Account,
+} from "../lib/vault";
+import { AccountRow } from "./AccountRow";
+import { BrandLogo } from "./BrandLogo";
+import { IconButton } from "./IconButton";
+import { PageFrame, type PageProps } from "./PageFrame";
+import { PinForm, pinProblem } from "./PinForm";
+import { Sheet } from "./Sheet";
+import { bigButton } from "./styles";
+import { TitleInput } from "./TitleInput";
+
+/** One neote with many accounts, behind the PIN. */
+export function PasswordsPage(props: PageProps) {
+  const { note } = props;
+  const open = useVaultOpen();
+  const [changingPin, setChangingPin] = useState(false);
+  const below = useRef<HTMLDivElement>(null);
+
+  return (
+    <PageFrame
+      {...props}
+      buttons={
+        open && (
+          <>
+            <IconButton icon={KeyRound} label="Change PIN" onClick={() => setChangingPin(true)} />
+            <IconButton icon={Lock} label="Lock now" onClick={lockVault} />
+          </>
+        )
+      }
+      sheet={open && changingPin && <ChangePin key="pin" onClose={() => setChangingPin(false)} />}
+    >
+      <div
+        // Reading along counts as using it, so moving the mouse here keeps it open.
+        onPointerMove={keepUnlocked}
+        onPointerDown={keepUnlocked}
+        onKeyDown={keepUnlocked}
+        className="flex min-h-full flex-col px-4 pt-4 pb-6"
+      >
+        <TitleInput
+          note={note}
+          onNext={() => below.current?.querySelector<HTMLElement>("input, button")?.focus()}
+        />
+        <p className="flex justify-between gap-3 text-xs font-bold uppercase opacity-75">
+          This device only · Locks after 5 min
+          <span className="shrink-0">{vaultAttrs(note.content).count} saved</span>
+        </p>
+        <div ref={below} className="mt-3 flex flex-1 flex-col">
+          {open ? <Accounts note={note} /> : <Locked />}
+        </div>
+      </div>
+    </PageFrame>
+  );
+}
+
+function Locked() {
+  const hasPin = useLiveQuery(async () => Boolean(await db.vault.get("vault")));
+  const [forgot, setForgot] = useState(false);
+  if (hasPin === undefined) return null;
+
+  if (!hasPin) {
+    return (
+      <>
+        <h2 className="mb-1 font-display text-lg font-bold">Make a PIN for your passwords</h2>
+        <p className="mb-3 text-sm">
+          Use 6 or more numbers or letters. Longer is safer. Keep it somewhere safe: without it,
+          nobody can get your passwords back.
+        </p>
+        <PinForm
+          key="new"
+          fields={["New PIN", "Same PIN again"]}
+          submit="Save PIN"
+          onSubmit={async ([pin, again]) => {
+            const problem = pinProblem(pin, again);
+            if (!problem) await createPin(pin);
+            return problem;
+          }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold">
+        <Lock size={18} strokeWidth={2.4} aria-hidden /> Locked
+      </h2>
+      <PinForm
+        key="unlock"
+        fields={["PIN"]}
+        submit="Unlock"
+        onSubmit={async ([pin]) => ((await unlockVault(pin)) ? null : "That PIN is not right.")}
+      >
+        {forgot ? (
+          <div className="rounded-button border-2 border-ink p-3 text-sm">
+            <p>
+              Your PIN cannot be looked up or reset. You can only start over, which{" "}
+              <b>erases every password saved in Neotes</b>. This cannot be undone.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setForgot(false)} className={`${bigButton} bg-surface`}>
+                Keep them
+              </button>
+              <button
+                type="button"
+                onClick={() => void eraseVault()}
+                className={`${bigButton} bg-accent text-on-type`}
+              >
+                Erase all passwords
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setForgot(true)} className="self-start text-sm underline">
+            Forgot your PIN?
+          </button>
+        )}
+      </PinForm>
+    </>
+  );
+}
+
+function ChangePin({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Change PIN" onClose={onClose}>
+      <PinForm
+        fields={["PIN now", "New PIN", "New PIN again"]}
+        submit="Change PIN"
+        onSubmit={async ([now, pin, again]) => {
+          const problem = pinProblem(pin, again);
+          if (problem) return problem;
+          if (!(await changePin(now, pin))) return "Your PIN now is not right.";
+          onClose();
+          return null;
+        }}
+      />
+    </Sheet>
+  );
+}
+
+function Accounts({ note }: Pick<PageProps, "note">) {
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  /** The scrambled text that `accounts` came from, to notice changes made elsewhere. */
+  const known = useRef<string | undefined>(undefined);
+  const writing = useRef(Promise.resolve());
+
+  const change = useCallback(
+    (next: Account[]) => {
+      setAccounts(next);
+      const sealing = seal(next);
+      // In order, so an older change never lands after a newer one.
+      writing.current = writing.current
+        .then(async () => {
+          const content = await sealing;
+          known.current = vaultAttrs(content).sealed!.data;
+          saveSoon(note.id, { content });
+        })
+        .catch((error) => {
+          console.error(error);
+          setMessage("Could not save. Try again.");
+        });
+    },
+    [note.id],
+  );
+
+  useEffect(() => {
+    const { sealed } = vaultAttrs(note.content);
+    if (hasUnsaved(note.id) || (sealed && sealed.data === known.current)) return;
+    let stale = false;
+    unseal(note.content)
+      .then((found) => {
+        if (stale) return;
+        setUnreadable(false);
+        if (sealed) {
+          known.current = sealed.data;
+          setAccounts(found);
+        } else {
+          change(found);
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        if (!stale) setUnreadable(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [note.id, note.content, change]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  if (unreadable) {
+    return <p>These accounts were saved with an older PIN, so they cannot be opened anymore.</p>;
+  }
+  if (!accounts) return null;
+
+  const add = (name: string) => {
+    const account = newAccount(name);
+    setQuery("");
+    setOpenId(account.id);
+    change([...accounts, account]);
+  };
+
+  const copy = async (what: string, text: string, secret: boolean) => {
+    try {
+      await (secret ? copySecret(text) : navigator.clipboard.writeText(text));
+      setMessage(`${what} copied.${secret ? ` Cleared in ${CLEAR_AFTER_SECONDS} seconds.` : ""}`);
+    } catch (error) {
+      console.error(error);
+      setMessage("Could not copy");
+    }
+  };
+
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = accounts.filter((account) => {
+    const text = `${account.name} ${account.username} ${account.website} ${account.notes}`;
+    return words.every((word) => text.toLowerCase().includes(word));
+  });
+
+  return (
+    <>
+      <div
+        role="group"
+        aria-label="Add an account"
+        className="flex flex-wrap items-center gap-1.5 rounded-button border-2 border-dashed border-ink/50 p-2"
+      >
+        <span className="mr-0.5 text-sm font-bold">Add:</span>
+        {quickBrands.map(({ name }) => (
+          <button key={name} type="button" title={name} aria-label={`Add ${name}`} onClick={() => add(name)}>
+            <BrandLogo name={name} />
+          </button>
+        ))}
+        <button
+          type="button"
+          title="Other"
+          aria-label="Add another account"
+          onClick={() => add("")}
+          className="grid size-8 place-items-center rounded-lg border-2 border-ink bg-surface"
+        >
+          <Plus size={16} strokeWidth={3} aria-hidden />
+        </button>
+      </div>
+
+      {accounts.length > 4 && (
+        <label className="mt-2.5 flex h-9 shrink-0 items-center gap-2 rounded-button border-2 border-ink bg-surface px-2.5">
+          <Search size={15} strokeWidth={2.4} aria-hidden />
+          <input
+            type="text"
+            autoComplete="off"
+            aria-label="Search accounts"
+            placeholder="Search accounts"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </label>
+      )}
+
+      <p role="status" className="h-5 shrink-0 pt-1 text-xs font-bold">
+        {message}
+      </p>
+
+      {accounts.length === 0 && <p className="text-sm">Tap a logo to add your first account.</p>}
+      {accounts.length > 0 && shown.length === 0 && <p className="text-sm">No accounts match.</p>}
+      <ul>
+        {shown.map((account) => (
+          <AccountRow
+            key={account.id}
+            account={account}
+            open={account.id === openId}
+            onToggle={() => setOpenId(account.id === openId ? null : account.id)}
+            onChange={(changes) =>
+              change(accounts.map((one) => (one.id === account.id ? { ...one, ...changes } : one)))
+            }
+            onRemove={() => change(accounts.filter((one) => one.id !== account.id))}
+            onCopy={(what, text, secret) => void copy(what, text, secret)}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}

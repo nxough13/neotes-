@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { AlignLeft, Check, Ellipsis, FileText, History, ListChecks, type LucideIcon } from "lucide-react";
+import { AlignLeft, Bell, Check, Ellipsis, FileText, History, ListChecks, type LucideIcon } from "lucide-react";
 import { updateNote, type Note } from "../lib/db";
+import { setMuted, useMuted } from "../lib/unopened";
 import { colorOf, noteColors, noteTypes, type NoteColor } from "../lib/noteTypes";
 import { IconButton } from "./IconButton";
 
 type Props = {
   note: Note;
-  onConvert: () => void;
+  onConvert?: () => void;
   onHistory: () => void;
-  onExport: (extension: "txt" | "md") => void;
+  onExport?: (extension: "txt" | "md") => void;
 };
 
 export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const muted = useMuted(note.id);
 
   useEffect(() => {
     if (!open) return;
@@ -74,12 +76,14 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
             ))}
           </div>
           <ul className="border-t-2 border-rule pt-1">
-            {note.type === "todo" && item(AlignLeft, "Turn into plain note", onConvert)}
+            {note.type === "todo" && onConvert && item(AlignLeft, "Turn into plain note", onConvert)}
             {(note.type === "note" || note.type === "blank") &&
+              onConvert &&
               item(ListChecks, "Turn into checklist", onConvert)}
-            {item(History, "Note history", onHistory)}
-            {item(FileText, "Export as text (.txt)", () => onExport("txt"))}
-            {item(FileText, "Export as Markdown (.md)", () => onExport("md"))}
+            {item(History, "Neote history", onHistory)}
+            {muted && item(Bell, "Remind me when not opened", () => void setMuted([note.id], false))}
+            {onExport && item(FileText, "Export as text (.txt)", () => onExport("txt"))}
+            {onExport && item(FileText, "Export as Markdown (.md)", () => onExport("md"))}
           </ul>
         </div>
       )}

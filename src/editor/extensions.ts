@@ -15,13 +15,17 @@ const emptyHints: Partial<Record<NoteType, string>> = {
   reviewer: "term :: answer",
 };
 
-/** `focusTitle` runs on Shift+Tab in the first section. */
-export function extensionsFor(type: NoteType, focusTitle = () => {}): Extensions {
+/** `focusTitle` runs on Shift+Tab in the first section, `onPlan` on an item's clock button. */
+export function extensionsFor(
+  type: NoteType,
+  focusTitle = () => {},
+  onPlan: (pos: number) => void = () => {},
+): Extensions {
   return [
     StarterKit.configure({ link: false, trailingNode: false }),
     Highlight,
     TaskList,
-    ChecklistItem.configure({ nested: true }),
+    ChecklistItem.configure({ nested: true, onPlan }),
     Placeholder.configure({
       showOnlyCurrent: false,
       includeChildren: true,

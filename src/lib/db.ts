@@ -18,6 +18,8 @@ export type Note = {
   examDate?: string | null;
   /** Set on the other version of a note that was changed on two devices at once: that note's id. */
   conflictOf?: string | null;
+  /** Never sent online. */
+  deviceOnly?: boolean;
   createdAt: number;
   updatedAt: number;
   /** Set while the note is in the Trash. */
@@ -41,11 +43,22 @@ export type SyncedNote = { id: string; rev: number; base: Note | null };
 /** One row: the account, and the last online change this device has seen. */
 export type SyncState = { key: "state"; userId: string; cursor: number };
 
+/** When a note was last looked at on this device, for the "not opened in a while" reminder. */
+export type OpenedNote = { id: string; at: number; muted?: boolean };
+
+export type Setting = { key: "unopened"; on: boolean; days: number; snoozedUntil: number };
+
+/** One row: the key that opens the saved passwords, scrambled with the PIN. See vault.ts. */
+export type Vault = { key: "vault"; salt: string; rounds: number; iv: string; data: string };
+
 export const db = new Dexie("neotes") as Dexie & {
   notes: EntityTable<Note, "id">;
   noteVersions: EntityTable<NoteVersion, "id">;
   synced: EntityTable<SyncedNote, "id">;
   syncState: EntityTable<SyncState, "key">;
+  opened: EntityTable<OpenedNote, "id">;
+  settings: EntityTable<Setting, "key">;
+  vault: EntityTable<Vault, "key">;
 };
 
 // Only the fields used for lookups are listed. To change this, add a version(2).
@@ -59,6 +72,8 @@ db.version(2).stores({ noteVersions: "id, noteId, savedAt, [noteId+savedAt]" });
 
 db.version(3).stores({ synced: "id", syncState: "key" });
 
+db.version(4).stores({ opened: "id", settings: "key", vault: "key" });
+
 const VERSION_GAP_MS = 10 * 60_000;
 const KEEP_MS = 30 * 24 * 60 * 60_000;
 
@@ -66,7 +81,7 @@ export type NoteChanges = Partial<Omit<Note, "id" | "createdAt" | "updatedAt">>;
 
 export async function createNote(
   type: NoteType,
-  start: { title?: string; content?: JSONContent | null } = {},
+  start: { title?: string; content?: JSONContent | null; deviceOnly?: boolean } = {},
 ): Promise<string> {
   const now = Date.now();
   const id = crypto.randomUUID();
@@ -78,6 +93,7 @@ export async function createNote(
     color: null,
     pinned: false,
     tags: [],
+    ...(start.deviceOnly && { deviceOnly: true }),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -90,7 +106,9 @@ export async function updateNote(id: string, changes: NoteChanges) {
   await db.transaction("rw", db.notes, db.noteVersions, async () => {
     const before = await db.notes.get(id);
     if (!before) return;
-    const after = { ...before, ...changes, updatedAt: Date.now() };
+    // Always later than before, or a change right after making the note would not count as one.
+    const updatedAt = Math.max(Date.now(), before.updatedAt + 1);
+    const after = { ...before, ...changes, updatedAt };
     if (editsText) {
       after.tags = findTags(after.title, after.content);
       if (!isUntouched(before)) await keepVersion(before, VERSION_GAP_MS);
@@ -132,10 +150,11 @@ export const versionsOf = (noteId: string) => versions(noteId).toArray();
 
 /** History and the Trash go back 30 days. Runs when Neotes starts. */
 export async function removeExpired(now = Date.now()) {
-  await db.transaction("rw", db.notes, db.noteVersions, async () => {
+  await db.transaction("rw", db.notes, db.noteVersions, db.opened, async () => {
     const expired = await db.notes.where("deletedAt").between(1, now - KEEP_MS).primaryKeys();
     await db.notes.bulkDelete(expired);
     await db.noteVersions.where("noteId").anyOf(expired).delete();
+    await db.opened.bulkDelete(expired);
     await db.noteVersions.where("savedAt").below(now - KEEP_MS).delete();
   });
 }

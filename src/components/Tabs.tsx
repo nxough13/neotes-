@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import type { Note } from "../lib/db";
 import { colorOf } from "../lib/noteTypes";
 
@@ -13,7 +13,7 @@ type Props = {
 export function Tabs({ tabs, activeId, onOpen, onClose }: Props) {
   return (
     <nav
-      aria-label="Open notes"
+      aria-label="Open neotes"
       className="flex shrink-0 items-end gap-1 overflow-x-auto border-b-2 border-ink px-3 pt-2 [scrollbar-width:none]"
     >
       {tabs.map((note) => {
@@ -31,9 +31,10 @@ export function Tabs({ tabs, activeId, onOpen, onClose }: Props) {
               aria-current={active || undefined}
               title={title}
               onClick={() => onOpen(note.id)}
-              className={`h-full min-w-0 flex-1 truncate pl-2.5 text-left text-sm ${active ? "font-bold" : "font-medium"}`}
+              className={`flex h-full min-w-0 flex-1 items-center gap-1 pl-2.5 text-left text-sm ${active ? "font-bold" : "font-medium"}`}
             >
-              {title}
+              {note.type === "password" && <Lock size={12} strokeWidth={3} aria-hidden className="shrink-0" />}
+              <span className="truncate">{title}</span>
             </button>
             <button
               type="button"

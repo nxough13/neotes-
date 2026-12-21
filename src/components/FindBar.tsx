@@ -32,8 +32,8 @@ export function FindBar({ editor, focusCount, onClose }: Props) {
         ref={input}
         type="text"
         autoFocus
-        aria-label="Find in this note"
-        placeholder="Find in this note"
+        aria-label="Find in this neote"
+        placeholder="Find in this neote"
         value={query}
         onChange={(event) => find(editor, event.target.value)}
         onKeyDown={(event) => {

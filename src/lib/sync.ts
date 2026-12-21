@@ -56,6 +56,7 @@ async function push(remote: Remote) {
   const known = new Map((await db.synced.toArray()).map((entry) => [entry.id, entry]));
   const notes = await db.notes.toArray();
   for (const note of notes) {
+    if (note.deviceOnly) continue;
     const entry = known.get(note.id);
     if (entry ? entry.base?.updatedAt !== note.updatedAt : !isUntouched(note)) {
       await send(remote, note.id);

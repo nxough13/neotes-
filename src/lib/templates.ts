@@ -31,7 +31,7 @@ export const sectionHints: Record<string, string> = {
 };
 
 /** A type with one template skips the picker. */
-export const templates: Record<Exclude<NoteType, "word">, Template[]> = {
+export const templates: Record<Exclude<NoteType, "word" | "password">, Template[]> = {
   note: [
     { name: "Empty note", description: "Just a title and a page", content: null },
     {
@@ -77,6 +77,9 @@ export const templates: Record<Exclude<NoteType, "word">, Template[]> = {
       description: "Terms grouped under topics",
       content: sections(line, "Topic 1", "Topic 2"),
     },
+  ],
+  website: [
+    { name: "Saved links", description: "Links with a short note", title: "Saved links", content: null },
   ],
   blank: [{ name: "Blank", description: "An empty page", content: null }],
 };

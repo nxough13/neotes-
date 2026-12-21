@@ -14,8 +14,11 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - Formatting: plain text by default, formatting bar on demand (Aa button).
 - Hotkeys: Ctrl+Alt+Q (show/hide), Ctrl+Alt+Space (quick capture).
 - Encryption: version 3.
+- Design: Tiles + Notebook (see designs.md), with Round 3 Design 2 "Notebook lists" for the home screen, passwords, planner and websites.
 - Theme: dark by default.
-- Design: Tiles + Notebook (see designs.md).
+- Naming: notes are called "neotes" in the app.
+- Passwords: one neote holds many accounts. Storage per neote: this device only, synced with PIN encryption (default), or send to phone once.
+- New Websites type for saved links.
 
 ## Version 1: a better Notepad on the laptop
 **Window**
@@ -28,9 +31,10 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Opacity slider, dock to any corner
 
 **Notes**
-- [x] Home tile grid with filter chips
+- [x] Home tile grid with a one-row filter carousel (scrolls sideways, never wraps)
 - [x] "+" flow: pick a type, then a template
-- [x] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Blank (Word lookup in v2)
+- [x] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Passwords, Websites, Blank (Word lookup in v2)
+- [x] Call notes "neotes" everywhere in the app
 - [x] Built-in templates per type
 - [x] Notebook page with section tabs for open notes
 - [x] Plain text by default, Aa formatting bar (bold, italic, underline, strike, heading, bullets, checklist, highlight)
@@ -41,6 +45,25 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Checkboxes, sub-tasks (Tab), drag to reorder
 - [x] Done items move to a Done section, "3 of 7 done" progress
 - [x] Uncheck all; grocery quantities and store sections
+
+**Passwords**
+- [x] One Passwords neote holds many accounts (logo, name, username, password, website, notes)
+- [x] Quick-add logo row: Google, Facebook, Instagram, Netflix, Riot Games, Genshin, Other
+- [x] "Which accounts do you want to add?" prompt when creating one
+- [x] Show/copy buttons, clipboard clears after 30 s, search inside the neote
+- [x] PIN lock and auto-lock after 5 min
+- [x] Storage choice "This device only" (v1); "Synced + PIN" and "Send to phone" arrive with sync in v2
+- [x] Optional password generator
+
+**Websites**
+- [x] Paste a link, title and site icon fill in automatically
+- [x] Short description, #tags, grouped by tag
+- [x] Read later checkbox and filter
+
+**"Not opened in a while" alert**
+- [x] On open, pop-up listing neotes not opened for 15+ days (days changeable in settings)
+- [x] Open them / Snooze 7 days / Don't remind for this neote
+- [x] Passwords neotes add a nudge to update old passwords
 
 **Prompt drafts**
 - [x] Roomy editor (auto expands), word/character/token counts
@@ -66,6 +89,9 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 ## Version 2: phone, reminders and smart features
 - [ ] Passwordless account and sync via Supabase, conflict handling (keep both)
 - [ ] Android PWA install, phone layout, phone notifications
+- [ ] Passwords: Synced + PIN (encrypted on the device before upload) and Send to phone (deleted from the cloud once the phone saves it)
+- [x] Planner: Day view (row of days on top, hour rows with full colored blocks, No time yet tray, drag to schedule), Week view, Month view (calendar grid with dots + day list)
+- [x] Today strip on home (mini timeline of today)
 - [ ] Reminders: natural language ("tomorrow 6pm"), picker, repeats, snooze, Today view, missed reminders
 - [ ] Word lookup note: English + Tagalog meanings, translation, "Did you mean", Ctrl+D lookup anywhere
 - [ ] Word list with tags, sort, learned flag
@@ -79,7 +105,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] AI (free tier, button press only): Tidy up, Fix grammar, tone, summarize, list from paragraph, slang explanations, reviewer questions
 - [ ] Phone home-screen widget
 - [ ] CSV export of words, full backup/restore, import old .txt files
-- [ ] End-to-end encryption
+- [ ] End-to-end encryption for all neotes (passwords already get it in v2)
 
 ## Known risk
 Free Tagalog dictionary sources are limited. Fallback: a bundled offline Tagalog-English word list, then AI explanations in v3.

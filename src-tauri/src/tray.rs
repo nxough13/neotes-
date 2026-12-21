@@ -7,7 +7,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-use crate::panel;
+use crate::{clipboard, panel};
 
 /// The menu line, kept so that it always matches the switch in Settings.
 pub struct AutostartItem(CheckMenuItem<Wry>);
@@ -82,6 +82,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
             "quit" => {
                 panel::save(app);
+                clipboard::clear_secret();
                 app.exit(0);
             }
             _ => {}

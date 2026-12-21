@@ -1,8 +1,10 @@
+mod clipboard;
 mod export;
 mod panel;
 mod placement;
 mod sign_in;
 mod tray;
+mod website;
 
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -49,6 +51,10 @@ pub fn run() {
             tray::autostart_set,
             export::export_note,
             sign_in::sign_in_wait,
+            clipboard::copy_secret,
+            website::website_page,
+            website::website_icon,
+            website::website_open,
         ])
         .setup(move |app| {
             let handle = app.handle();

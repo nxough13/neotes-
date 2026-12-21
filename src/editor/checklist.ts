@@ -1,8 +1,9 @@
 import { Extension, type Editor } from "@tiptap/react";
-import { TaskItem } from "@tiptap/extension-list";
+import { TaskItem, type TaskItemOptions } from "@tiptap/extension-list";
 import type { Node as DocNode } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
+import { dueText } from "../lib/dates";
 
 const GRIP =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/></svg>';
@@ -12,8 +13,18 @@ const DONE_DELAY_MS = 350;
 
 let dragging = false;
 
-/** Tiptap's checklist item, plus a quantity (for groceries) and a grip to drag it by. */
-export const ChecklistItem = TaskItem.extend({
+const CLOCK =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+/**
+ * Tiptap's checklist item, plus a quantity (for groceries), a time for the planner, and a grip to
+ * drag it by. `onPlan` runs when someone wants to pick a time for the item at that position.
+ */
+export const ChecklistItem = TaskItem.extend<TaskItemOptions & { onPlan: (pos: number) => void }>({
+  addOptions() {
+    return { ...this.parent!(), onPlan: () => {} };
+  },
+
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -23,6 +34,21 @@ export const ChecklistItem = TaskItem.extend({
         parseHTML: (element: HTMLElement) => element.getAttribute("data-quantity"),
         renderHTML: (attributes: { quantity?: string | null }) =>
           attributes.quantity ? { "data-quantity": attributes.quantity } : {},
+      },
+      /** When it is planned. See parseDue in lib/dates.ts. */
+      due: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-due"),
+        renderHTML: (attributes: { due?: string | null }) =>
+          attributes.due ? { "data-due": attributes.due } : {},
+      },
+      minutes: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-minutes")) || null,
+        renderHTML: (attributes: { minutes?: number | null }) =>
+          attributes.minutes ? { "data-minutes": attributes.minutes } : {},
       },
     };
   },
@@ -67,10 +93,27 @@ export const ChecklistItem = TaskItem.extend({
       grip.innerHTML = GRIP;
       grip.addEventListener("pointerdown", (event) => startDrag(editor, getPos(), event));
 
-      view.dom.append(quantity, grip);
+      const plan = document.createElement("button");
+      plan.type = "button";
+      plan.className = "plan";
+      plan.contentEditable = "false";
+      const showPlan = (due: string | null) => {
+        plan.innerHTML = CLOCK;
+        plan.append(due ? dueText(due) : "");
+        plan.classList.toggle("planned", Boolean(due));
+        plan.title = due ? "Change the time" : "Plan a time";
+        plan.setAttribute("aria-label", due ? `Planned: ${dueText(due)}` : "Plan a time");
+      };
+      showPlan(props.node.attrs.due);
+      plan.addEventListener("click", () => {
+        const pos = getPos();
+        if (pos !== undefined) this.options.onPlan(pos);
+      });
+
+      view.dom.append(quantity, plan, grip);
 
       const isExtra = (target: EventTarget | null) =>
-        target instanceof Node && (quantity.contains(target) || grip.contains(target));
+        target instanceof Node && (quantity.contains(target) || plan.contains(target) || grip.contains(target));
 
       return {
         ...view,
@@ -78,6 +121,7 @@ export const ChecklistItem = TaskItem.extend({
           if (!view.update?.(node, decorations, innerDecorations)) return false;
           const next = node.attrs.quantity ?? "";
           if (quantity.value !== next) quantity.value = next;
+          showPlan(node.attrs.due);
           return true;
         },
         // The editor must not treat typing in the quantity box as typing in the note.

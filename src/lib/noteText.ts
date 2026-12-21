@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/react";
+import { websitesIn } from "./websites";
 
 /** One line of a note. `checked` is only set on checklist items. */
 export type Line = { text: string; checked?: boolean };
@@ -6,7 +7,7 @@ export type Line = { text: string; checked?: boolean };
 /** A reviewer line, `term :: answer`. */
 export const PAIR = /^(.*\S)\s+::\s+(\S.*)$/;
 
-const inlineText = (node: JSONContent) =>
+export const inlineText = (node: JSONContent) =>
   (node.content ?? []).map((c) => (c.type === "hardBreak" ? "\n" : (c.text ?? ""))).join("");
 
 const isTextblock = (node: JSONContent) =>
@@ -19,7 +20,13 @@ const withQuantity = (text: string, item: JSONContent) =>
 export function noteLines(content: JSONContent | null): Line[] {
   const lines: Line[] = [];
   const visit = (node: JSONContent, item?: JSONContent) => {
-    if (node.type === "taskItem") {
+    if (node.type === "website") {
+      const { title, note } = node.attrs!;
+      lines.push({ text: note ? `${title}: ${note}` : title });
+    } else if (node.type === "vault") {
+      const { count } = node.attrs!;
+      lines.push({ text: `${count} account${count === 1 ? "" : "s"}` });
+    } else if (node.type === "taskItem") {
       // Only the item's own first line has the checkbox; sub-tasks bring their own.
       const [first, ...rest] = node.content ?? [];
       if (first) visit(first, node);
@@ -60,9 +67,11 @@ export const countPairs = (content: JSONContent | null) =>
 export const TAG = /(?<=^|\s)#(?=[^\s#]*\p{L})[\p{L}\p{N}_-]+/gu;
 
 export function findTags(title: string, content: JSONContent | null): string[] {
-  const lines = [title, ...noteLines(content).map((line) => line.text)];
-  const tags = lines.flatMap((line) => line.match(TAG) ?? []);
-  return [...new Set(tags.map((tag) => tag.slice(1).toLowerCase()))].sort();
+  const websites = websitesIn(content);
+  // The names of web pages are not written by the person, so a # in those means nothing.
+  const lines = [title, ...(websites.length ? [] : noteLines(content).map((line) => line.text))];
+  const tags = lines.flatMap((line) => line.match(TAG) ?? []).map((tag) => tag.slice(1).toLowerCase());
+  return [...new Set([...tags, ...websites.flatMap((website) => website.tags)])].sort();
 }
 
 /**
@@ -96,6 +105,14 @@ export function toText(content: JSONContent | null, format: TextFormat = "prompt
         });
         if (format === "md" && !indent) out.push("");
         break;
+      case "website": {
+        const { title, url, note, tags } = node.attrs!;
+        const link = format === "md" ? `- [${title.replace(/[\\[\]]/g, "\\$&")}](<${url}>)` : `${title}\n${url}`;
+        const about = [note, ...tags.map((tag: string) => `#${tag}`)].filter(Boolean).join(" ");
+        const between = format === "md" ? ": " : "\n";
+        out.push(link + (about && between + about), ...(format === "md" ? [] : [""]));
+        break;
+      }
       case "heading": {
         const mark = format === "txt" ? "" : `${"#".repeat(node.attrs?.level ?? 2)} `;
         out.push("", mark + inline(node));

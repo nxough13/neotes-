@@ -43,6 +43,8 @@ Sign-in codes need your own email sender: turn on custom SMTP in Supabase, then 
 
 Notes are always saved on the device first. `src/lib/sync.ts` sends and fetches changes and combines edits from two devices, `src/lib/cloud.ts` talks to Supabase, and `src-tauri/src/sign_in.rs` receives the sign-in link. Note history stays on each device.
 
+Passwords neotes never leave the device. `src/lib/vault.ts` encrypts them with a random key (AES-GCM), and that key with the PIN (PBKDF2), so a forgotten PIN cannot be recovered. `src-tauri/src/clipboard.rs` keeps copied passwords out of the Windows clipboard history and clears them after 30 seconds. `src-tauri/src/website.rs` reads the name and icon of saved links.
+
 ## Where things are
 
 - `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.

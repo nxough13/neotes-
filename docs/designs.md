@@ -2,6 +2,9 @@
 
 Chosen design: **Option D**, a mix of the Bright Tiles look (colorful, thick outlines, chunky buttons) and the Paper Notebook idea (section tabs and ruled pages).
 Mockups: [Neotes design options canvas](https://claude.ai/artifact/NY6H1YZxuswQVQyUqFDNxK#artboard-Mix) (A, B and C are kept there for reference).
+Update 2026-12-21: neo picked **Round 3, Design 2 · Notebook lists** for the home screen, passwords, planner, websites and the "not opened" alert ([mockups](https://claude.ai/artifact/NY6H1YZxuswQVQyUqFDNxK#artboard-Round3B)). The sections below include it.
+
+**Naming:** in the app, notes are called **neotes** ("8 neotes", "New neote", "Some neotes haven't been opened..."). "Note" stays only as the name of the plain note type.
 
 ## The idea in one line
 Home is a grid of colored tiles, one per note. Open a tile and it grows into a notebook page with colored section tabs across the top and the note on ruled paper.
@@ -9,10 +12,12 @@ Home is a grid of colored tiles, one per note. Open a tile and it grows into a n
 ## Screens
 
 ### 1. Home (tile grid)
-- Header: `neotes.` wordmark (coral dot), Search and Pin/Float buttons.
-- Filter chips: All, To-do, Words, Reviewer, Prompts, Pinned.
-- Two-column tile grid. Each tile shows its type label, title, and a 2 to 3 line preview (checklist items, word meaning, card count, reminder chip).
+- Header: `neotes.` wordmark (coral dot), Search, Widget/Floating, Expand and Hide buttons.
+- **Filter carousel:** one row of chips (All, To-do, Words, Reviewer, Prompts, Passwords, Websites, Pinned, Trash) that scrolls sideways, with a left arrow, a round right arrow and a fade on the right edge. It never wraps to a second row.
+- **Today strip:** a card under the filters with a mini timeline for today (8a, 11a, 2p, 5p ticks), colored blocks for timed to-dos, a coral "now" line and "3 left". It stays at the top while the window is pinned, and tapping it opens the Planner.
+- Two-column tile grid. Each tile shows its type label, title, and a 2 to 3 line preview (checklist items, word meaning, account logos, link count).
 - Big coral "+" button, bottom right.
+- Footer: neote count, sync cloud, theme and settings icons.
 
 ### 2. "+" flow
 - Step 1: a bottom sheet "What are you making?" with colored chips per note type (same colors as tiles).
@@ -29,6 +34,39 @@ Home is a grid of colored tiles, one per note. Open a tile and it grows into a n
 ### 4. Expanded and phone
 - Expanded window: tile grid becomes a left column (list of small tiles), notebook page on the right, tabs stay on top.
 - Phone (Android PWA): home tile grid full width, tap opens the page full screen, "+" sits bottom center.
+
+### 5. "Not opened in a while" pop-up
+- When Neotes opens and some neotes haven't been opened for 15 days (changeable in settings), a pop-up appears over the bottom of home: black card with a coral border and a clock icon.
+- Text: "Some neotes haven't been opened in a while. Want to check and update them?"
+- Chips list each stale neote in its type color with its age ("My accounts · 15 days").
+- Buttons: **Open them**, **Snooze 7 days**, **Don't remind** (for these neotes).
+- For a Passwords neote it can add "Time to update any old passwords?"
+
+### 6. Passwords neote (one neote, many accounts)
+- Opens as a notebook tab with a lock icon on a light grey-beige page (#E8E4DA tab).
+- Header line: "PASSWORDS · SYNCED + PIN · AUTO-LOCK 5 MIN" and the account count.
+- **Quick-add row:** "Add:" followed by logo buttons (Google, Facebook, Instagram, Netflix, Riot Games, Genshin, + Other) in a dashed box. One tap adds a row for that account.
+- Search box once the list grows.
+- Account rows: logo, name, username, masked password, show (eye) and copy buttons. Copying clears the clipboard after 30 seconds.
+- Logos: Simple Icons in the real app (mockups use colored letter badges).
+- Auto-locks after 5 minutes; unlocking asks for the PIN.
+
+### 7. New Passwords neote prompt
+- Picking Passwords from "+" asks "Which accounts do you want to add?" with a 2-column grid of logo tiles you tick, plus "+ Other account".
+- **Saved on** switch with 3 choices: **This device only** (never leaves the device), **Synced + PIN** (encrypted on the device with your PIN, so the cloud only stores unreadable data; default), **Send to phone** (uploaded locked, deleted from the cloud once the phone saves it).
+- Footer: "5 accounts ready to fill in" and **Create neote**.
+
+### 8. Planner (to-dos by time)
+- Top bar: Back, "Planner" and a **Day / Week / Month** switch.
+- **Day:** a row of days across the top (Mon 21 to Sun 27) with the selected day in a yellow box and coral dots for how many to-dos each day has. Below, hour rows with each timed to-do as a full colored block spanning its time, with a checkbox inside. A dashed "No time yet" tray at the bottom; drag an item onto an hour to schedule it.
+- **Week:** the same day row, with each day's to-dos listed under it.
+- **Month:** month name with arrows and a to-do count, a 7-column calendar grid with dots per day and the selected day in yellow. The selected day's to-dos are listed below. Tapping a day opens its Day view.
+
+### 9. Websites neote
+- Notebook tab in cyan (#7FD6E6) on a pale cyan page (#F2FBFD).
+- Header line: "WEBSITES · 6 LINKS · 2 READ LATER".
+- Add bar: "Paste a link, add a short note". The page title and site icon fill in automatically.
+- Links grouped by tag (#tools, #games, #coding), each row showing the site icon, title or domain, a one-line description, and a **Read later** checkbox on the right.
 
 ## Colors
 
@@ -50,6 +88,8 @@ Note type colors (same everywhere: tile, tab, chip):
 | Reviewer | Green #8CE0B8 |
 | Prompt draft | Coral #FF9C85 |
 | Notes | Lilac #C9B6FF |
+| Passwords | Grey-beige #E8E4DA |
+| Websites | Cyan #7FD6E6 |
 | Blank | White #FFFFFF |
 
 In dark theme the type colors stay the same on tiles and tabs (with dark text on them), so the app still feels bright.

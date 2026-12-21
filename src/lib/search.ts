@@ -13,7 +13,7 @@ export function searchNotes(notes: Note[], query: string): Result[] {
     .filter((note) => !note.deletedAt)
     .flatMap((note) => {
       const lines = noteLines(note.content).map((line) => line.text);
-      const all = [note.title, ...lines].join("\n").toLowerCase();
+      const all = [note.title, ...lines, ...note.tags.map((tag) => `#${tag}`)].join("\n").toLowerCase();
       if (!words.every((word) => all.includes(word))) return [];
       return { note, line: lines.find(has) ?? null, inTitle: has(note.title) };
     })

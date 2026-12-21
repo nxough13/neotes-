@@ -14,7 +14,7 @@ export function HistorySheet({ noteId, onRestore, onClose }: Props) {
 
   return (
     <Sheet
-      title={chosen ? when.format(chosen.savedAt) : "Note history"}
+      title={chosen ? when.format(chosen.savedAt) : "Neote history"}
       onBack={chosen ? () => setChosen(null) : undefined}
       onClose={onClose}
     >

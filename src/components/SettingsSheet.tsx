@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Corner } from "../lib/panel";
 import type { Look, Theme } from "../lib/theme";
+import { setReminder, useReminder } from "../lib/unopened";
 import { Sheet } from "./Sheet";
 import { SyncSettings } from "./SyncSettings";
 
@@ -17,12 +18,13 @@ const corners: Record<Corner, string> = {
 const shortcuts = [
   ["Ctrl+Alt+Q", "Show or hide Neotes, from anywhere"],
   ["Ctrl+Alt+W", "Widget or Floating, from anywhere"],
-  ["Ctrl+N", "New note"],
-  ["Ctrl+K", "Search all notes"],
-  ["Ctrl+F", "Find in this note"],
+  ["Ctrl+N", "New neote"],
+  ["Ctrl+K", "Search all neotes"],
+  ["Ctrl+P", "Planner"],
+  ["Ctrl+F", "Find in this neote"],
   ["Ctrl+E", "Expand or shrink"],
-  ["Ctrl+Tab", "Next open note"],
-  ["Ctrl+W", "Close this note's tab"],
+  ["Ctrl+Tab", "Next open neote"],
+  ["Ctrl+W", "Close this neote's tab"],
   ["Ctrl+Shift+C", "Copy the prompt"],
   ["Ctrl+Z", "Undo typing"],
   ["Ctrl+B, I, U", "Bold, italic, underline"],
@@ -88,6 +90,8 @@ export function SettingsSheet({ look, corner, onDock, onClose }: Props) {
           </span>
         </label>
 
+        <UnopenedSettings />
+
         <SyncSettings />
 
         <section>
@@ -103,6 +107,41 @@ export function SettingsSheet({ look, corner, onDock, onClose }: Props) {
         </section>
       </div>
     </Sheet>
+  );
+}
+
+function UnopenedSettings() {
+  const reminder = useReminder();
+  if (!reminder) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-medium">
+      <label className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          checked={reminder.on}
+          onChange={(event) => void setReminder({ on: event.target.checked })}
+          className="size-5 accent-accent"
+        />
+        Remind me about neotes not opened for
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="number"
+          min={1}
+          max={365}
+          aria-label="Days"
+          disabled={!reminder.on}
+          defaultValue={reminder.days}
+          onChange={(event) => {
+            const days = event.target.valueAsNumber;
+            // A new number should show its effect, even during a snooze.
+            if (days >= 1) void setReminder({ days: Math.floor(days), snoozedUntil: 0 });
+          }}
+          className="h-9 w-18 rounded-button border-2 border-ink bg-surface px-2 disabled:opacity-50"
+        />
+        days
+      </label>
+    </div>
   );
 }
 

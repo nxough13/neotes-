@@ -63,6 +63,13 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 4. Conflicts: keep both versions and let you pick.
 5. Setting to turn sync off.
 
+## Phase 5b: Notebook lists look and new neote types (before the phone app)
+1. One-row filter carousel and Today strip on home.
+2. Passwords neote (PIN, auto-lock, copied passwords cleared after 30 s), saved on this device only for now.
+3. Websites neote and the "not opened in a while" alert.
+4. Planner: Day, Week and Month. Its times do not notify yet; that comes with reminders in Phase 7.
+5. "Synced + PIN" and "Send to phone" for passwords come with Phase 6.
+
 ## Phase 6: Android phone app (1 week)
 1. Make the web build a PWA (manifest, icons, service worker for offline).
 2. Phone layout: full-width tiles, full-screen page, bottom "+".
