@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, CalendarDays, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Pin, Search, Settings, Sun, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Search, Settings, Sun, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
+import { ModeHint } from "./components/ModeHint";
 import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
 import { PasswordsPage } from "./components/PasswordsPage";
@@ -23,6 +24,7 @@ import { findTasks } from "./lib/planner";
 import { useLook } from "./lib/theme";
 import { markOpened } from "./lib/unopened";
 import { useNow } from "./lib/useNow";
+import { useStable } from "./lib/useStable";
 import { vaultAttrs } from "./lib/vault";
 import { websitesIn } from "./lib/websites";
 
@@ -168,6 +170,12 @@ function Neotes({ notes }: { notes: Note[] }) {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
+  const openFromHome = useStable(openNote);
+  // The first one ends up in front.
+  const openAll = useStable((ids: string[]) => [...ids].reverse().forEach(openNote));
+  const showPlanner = useStable(openPlanner);
+  const showNew = useCallback(() => setSheet("new"), []);
+
   const noteCount = notes.filter((note) => !note.deletedAt).length;
   const home = (
     <Home
@@ -176,21 +184,20 @@ function Neotes({ notes }: { notes: Note[] }) {
       now={now}
       activeId={planning ? null : (active?.id ?? null)}
       grow={!panel.expanded && !planning}
-      onOpen={openNote}
-      // The first one ends up in front.
-      onOpenAll={(ids) => [...ids].reverse().forEach(openNote)}
-      onNew={() => setSheet("new")}
-      onPlanner={openPlanner}
+      onOpen={openFromHome}
+      onOpenAll={openAll}
+      onNew={showNew}
+      onPlanner={showPlanner}
     />
   );
 
   return (
     // The right and bottom padding leave room for the panel's hard shadow.
     <div className="h-full pr-2 pb-2">
-      <main className="relative flex h-full flex-col overflow-hidden rounded-panel border-[2.5px] border-ink bg-surface shadow-panel">
+      <main className="relative flex h-full flex-col overflow-clip rounded-panel border-[2.5px] border-ink bg-surface shadow-panel">
         <header
           data-tauri-drag-region
-          className="flex shrink-0 cursor-grab items-center gap-2 border-b-2 border-ink px-4 py-3"
+          className="flex shrink-0 grabbable items-center gap-2 border-b-2 border-ink px-4 py-3"
         >
           {(active || planning) && !panel.expanded && <IconButton icon={ArrowLeft} label="All neotes" onClick={goHome} />}
           <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
@@ -201,11 +208,11 @@ function Neotes({ notes }: { notes: Note[] }) {
             <IconButton icon={CalendarDays} label="Planner (Ctrl+P)" onClick={openPlanner} />
           )}
           <IconButton
-            icon={panel.floating ? Pin : Layers2}
+            icon={Layers2}
             label={
               panel.floating
-                ? "Floating on top. Switch to Widget (Ctrl+Alt+W)"
-                : "Widget, under other windows. Switch to Floating (Ctrl+Alt+W)"
+                ? "Floating: stays in front of other windows. Click for Widget (Ctrl+Alt+W)"
+                : "Widget: rests on the desktop. Click to keep it in front (Ctrl+Alt+W)"
             }
             pressed={panel.floating}
             onClick={panel.toggleFloating}
@@ -283,9 +290,11 @@ function Neotes({ notes }: { notes: Note[] }) {
             />
           )}
           {sheet === "settings" && (
-            <SettingsSheet look={look} corner={panel.corner} onDock={panel.dock} onClose={closeSheet} />
+            <SettingsSheet look={look} floating={panel.floating} onToggleFloating={panel.toggleFloating} corner={panel.corner} onDock={panel.dock} onClose={closeSheet} />
           )}
         </AnimatePresence>
+
+        <ModeHint floating={panel.floating} loaded={panel.loaded} />
 
         <AnimatePresence>
           {trashed && (

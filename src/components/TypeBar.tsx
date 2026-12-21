@@ -25,7 +25,7 @@ export function TypeBar({ note, editor }: Props) {
 }
 
 const button =
-  "h-9 shrink-0 rounded-button border-2 border-ink px-3 text-sm font-medium shadow-pressed transition-[translate,box-shadow] duration-100 active:translate-0.5 active:shadow-none disabled:opacity-50";
+  "h-9 shrink-0 rounded-button border-2 border-ink px-3 text-sm font-medium lift disabled:opacity-50";
 
 function ChecklistBar({ note, editor }: Props) {
   const { total, done } = useEditorState({

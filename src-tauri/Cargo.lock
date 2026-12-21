@@ -2114,7 +2114,7 @@ dependencies = [
 
 [[package]]
 name = "neotes"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "arboard",
  "base64 0.23.1",

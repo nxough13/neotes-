@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Lock, Pin, Plus, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { brands } from "../lib/brands";
@@ -64,7 +64,8 @@ type Props = {
   onPlanner: () => void;
 };
 
-export function Home({ notes, tasks, now, activeId, grow, onOpen, onOpenAll, onNew, onPlanner }: Props) {
+/** Remembered, so opening a sheet does not draw and measure every tile again. */
+export const Home = memo(function Home({ notes, tasks, now, activeId, grow, onOpen, onOpenAll, onNew, onPlanner }: Props) {
   const [filterName, setFilterName] = useState("All");
   const [sort, setSort] = useState(savedSort);
   const tags = [...new Set(notes.flatMap((note) => (note.deletedAt ? [] : note.tags)))].sort();
@@ -121,7 +122,7 @@ export function Home({ notes, tasks, now, activeId, grow, onOpen, onOpenAll, onN
         aria-label="New neote"
         title="New neote (Ctrl+N)"
         onClick={onNew}
-        className="absolute right-5 bottom-5 grid size-14 place-items-center rounded-tile border-[2.5px] border-ink bg-accent text-on-type shadow-button transition-[translate,box-shadow] duration-100 active:translate-0.5 active:shadow-pressed"
+        className="absolute right-5 bottom-5 grid size-14 place-items-center rounded-tile border-[2.5px] border-ink bg-accent text-on-type lift-high"
       >
         <Plus size={28} strokeWidth={3} aria-hidden />
       </button>
@@ -131,7 +132,7 @@ export function Home({ notes, tasks, now, activeId, grow, onOpen, onOpenAll, onN
       </AnimatePresence>
     </div>
   );
-}
+});
 
 type TileProps = { note: Note; active: boolean; grow: boolean; onOpen: (id: string) => void };
 
@@ -142,7 +143,7 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
   const tasks = note.type === "todo" || note.type === "grocery" ? countTasks(note.content) : null;
 
   return (
-    <div className="relative h-full min-h-28 text-on-type">
+    <div className={`relative h-full min-h-28 rounded-tile text-on-type ${inTrash ? "" : "tile"}`}>
       <motion.div
         layoutId={grow && !inTrash ? `note-${note.id}` : undefined}
         style={{ borderRadius: 14 }}

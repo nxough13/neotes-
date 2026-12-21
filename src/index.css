@@ -81,6 +81,106 @@ body {
   outline-offset: 2px;
 }
 
+/* The Neotes mouse cursor. It can be turned off in Settings. */
+:root[data-cursor="neotes"] {
+  --mouse-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 3 L4 21 L9 16.8 L12.4 24 L16.2 22.2 L12.9 15.2 L19.6 14.6 Z' transform='translate(2 2)' fill='%23111' stroke='%23111' stroke-width='2'/%3E%3Cpath d='M4 3 L4 21 L9 16.8 L12.4 24 L16.2 22.2 L12.9 15.2 L19.6 14.6 Z' fill='%23fff' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 4 3, default;
+  --mouse-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 3 L4 21 L9 16.8 L12.4 24 L16.2 22.2 L12.9 15.2 L19.6 14.6 Z' transform='translate(2 2)' fill='%23111' stroke='%23111' stroke-width='2'/%3E%3Cpath d='M4 3 L4 21 L9 16.8 L12.4 24 L16.2 22.2 L12.9 15.2 L19.6 14.6 Z' fill='%23ff7d5e' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 4 3, pointer;
+  --mouse-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.5 4 Q14 4 14 7 Q14 4 18.5 4 M14 7 V21 M9.5 24 Q14 24 14 21 Q14 24 18.5 24' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M9.5 4 Q14 4 14 7 Q14 4 18.5 4 M14 7 V21 M9.5 24 Q14 24 14 21 Q14 24 18.5 24' fill='none' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 14 14, text;
+  --mouse-grab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg transform='translate(2 2)' stroke='%23111' stroke-width='2'%3E%3Cpath d='M6 14V7a2 2 0 0 1 4 0V4a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0V8a2 2 0 0 1 4 0V14a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.35l-3.6-3.6a2 2 0 0 1 2.83-2.82Z' fill='%23ffd43b' stroke='none'/%3E%3Cpath d='M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2' fill='none'/%3E%3Cpath d='M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2' fill='none'/%3E%3Cpath d='M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8' fill='none'/%3E%3Cpath d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15' fill='none'/%3E%3C/g%3E%3C/svg%3E") 14 14, grab;
+  --mouse-grabbing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg transform='translate(2 2)' stroke='%23111' stroke-width='2'%3E%3Cpath d='M6 14V11a2 2 0 0 1 4 0V9.5a2 2 0 0 1 4 0V10a2 2 0 0 1 4 0V11a2 2 0 0 1 4 0V14a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0Z' fill='%23ffd43b' stroke='none'/%3E%3Cpath d='M18 11.5V9a2 2 0 0 0-2-2 2 2 0 0 0-2 2v1.4' fill='none'/%3E%3Cpath d='M14 10V8a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2' fill='none'/%3E%3Cpath d='M10 9.9V9a2 2 0 0 0-2-2 2 2 0 0 0-2 2v5' fill='none'/%3E%3Cpath d='M6 14a2 2 0 0 0-2-2 2 2 0 0 0-2 2' fill='none'/%3E%3Cpath d='M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0' fill='none'/%3E%3C/g%3E%3C/svg%3E") 14 14, grabbing;
+}
+
+@layer base {
+  body {
+    cursor: var(--mouse-arrow, default);
+  }
+
+  :is(button, select, summary, a[href], label:has(input), input):not(:disabled) {
+    cursor: var(--mouse-pointer, pointer);
+  }
+
+  :is(input:is([type="text"], [type="password"], [type="number"], [type="email"]), textarea, [contenteditable="true"]):not(:disabled) {
+    cursor: var(--mouse-text, text);
+  }
+}
+
+@utility grabbable {
+  cursor: var(--mouse-grab, grab);
+}
+
+/* Buttons with a hard shadow rise toward the mouse, and go down when pressed. */
+@utility lift {
+  box-shadow: var(--shadow-pressed);
+  transition:
+    translate 100ms ease-out,
+    box-shadow 100ms ease-out;
+
+  @media (any-hover: hover) {
+    &:hover:not(:disabled) {
+      translate: -1px -1px;
+      box-shadow: 3px 3px 0 var(--color-hard-shadow);
+    }
+  }
+
+  &:active:not(:disabled) {
+    translate: 2px 2px;
+    box-shadow: none;
+  }
+}
+
+@utility lift-high {
+  box-shadow: var(--shadow-button);
+  transition:
+    translate 100ms ease-out,
+    box-shadow 100ms ease-out;
+
+  @media (any-hover: hover) {
+    &:hover:not(:disabled) {
+      translate: -2px -2px;
+      box-shadow: 6px 6px 0 var(--color-hard-shadow);
+    }
+  }
+
+  &:active:not(:disabled) {
+    translate: 2px 2px;
+    box-shadow: var(--shadow-pressed);
+  }
+}
+
+/* The tiles on home. */
+.tile {
+  transition:
+    translate 120ms ease-out,
+    box-shadow 120ms ease-out;
+
+  @media (any-hover: hover) {
+    &:hover {
+      translate: -2px -2px;
+      box-shadow: var(--shadow-button);
+    }
+  }
+
+  &:active {
+    translate: 0 0;
+    box-shadow: none;
+  }
+}
+
+/* Everything you can click gets a light tint of its own text color, on top of any color it has. */
+@media (any-hover: hover) {
+  :is(button, select):hover:not(:disabled) {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+  }
+
+  button:active:not(:disabled) {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 20%, transparent) 0 0);
+  }
+
+  .note-body .tiptap input[type="checkbox"]:hover {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-ink) 15%, transparent);
+  }
+}
+
 @utility ruled-paper {
   background-color: var(--color-paper);
   background-image:
@@ -157,7 +257,7 @@ body {
     width: 20px;
     height: 32px;
     place-items: center;
-    cursor: grab;
+    cursor: var(--mouse-grab, grab);
     touch-action: none;
     opacity: 0;
   }
@@ -233,7 +333,7 @@ body {
     border-radius: 4px;
     background: var(--color-reviewer);
     color: transparent;
-    cursor: pointer;
+    cursor: var(--mouse-pointer, pointer);
     user-select: none;
   }
 
@@ -272,7 +372,7 @@ body {
 }
 
 .dragging * {
-  cursor: grabbing !important;
+  cursor: var(--mouse-grabbing, grabbing) !important;
 }
 
 @keyframes tick {

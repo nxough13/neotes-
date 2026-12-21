@@ -124,7 +124,7 @@ export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, o
                       left: `${(lane / lanes) * 100}%`,
                       width: `calc(${100 / lanes}% - 2px)`,
                     }}
-                    className={`pointer-events-auto absolute flex cursor-grab touch-none items-start gap-1.5 overflow-hidden rounded-button border-2 border-ink px-1.5 text-on-type ${colorOf(task.note)} ${
+                    className={`pointer-events-auto absolute flex grabbable touch-none items-start gap-1.5 overflow-hidden rounded-button border-2 border-ink px-1.5 text-on-type ${colorOf(task.note)} ${
                       drag?.task === task ? "opacity-40" : task.checked ? "opacity-70" : ""
                     }`}
                   >
@@ -141,7 +141,7 @@ export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, o
                       type="button"
                       title={`${task.text}, ${timeText(task.start!)}`}
                       onClick={() => open(task)}
-                      className="h-full min-w-0 flex-1 cursor-grab text-left leading-5"
+                      className="h-full min-w-0 flex-1 grabbable text-left leading-5"
                     >
                       <span className={`block truncate text-sm font-bold ${task.checked ? "line-through" : ""}`}>
                         {task.text}
@@ -190,7 +190,7 @@ export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, o
                   title={`${task.text}, in ${task.note.title || "Untitled"}`}
                   onPointerDown={(event) => startDrag(event, task, px(DEFAULT_MINUTES) / 4)}
                   onClick={() => open(task)}
-                  className={`h-7 max-w-full cursor-grab touch-none truncate rounded-full border-2 border-ink px-2.5 text-xs font-bold text-on-type ${colorOf(task.note)} ${
+                  className={`h-7 max-w-full grabbable touch-none truncate rounded-full border-2 border-ink px-2.5 text-xs font-bold text-on-type ${colorOf(task.note)} ${
                     task.checked ? "line-through opacity-70" : ""
                   }`}
                 >

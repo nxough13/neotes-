@@ -87,7 +87,7 @@ export function Planner({ tasks, now, onOpenNote }: Props) {
           />
         )}
         {view === "week" && (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-24">
+          <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule px-4 pb-24">
             {weekOf(day).map((one) => (
               <WeekDay key={one} day={one} selected={one === day}>
                 {on(one).map(row)}
@@ -109,7 +109,7 @@ export function Planner({ tasks, now, onOpenNote }: Props) {
         aria-label="New to-do"
         title={`New to-do on ${dayText(day)}`}
         onClick={() => setSheet({ task: null, due: day })}
-        className="absolute right-5 bottom-5 grid size-12 place-items-center rounded-tile border-[2.5px] border-ink bg-accent text-on-type shadow-button transition-[translate,box-shadow] duration-100 active:translate-0.5 active:shadow-pressed"
+        className="absolute right-5 bottom-5 grid size-12 place-items-center rounded-tile border-[2.5px] border-ink bg-accent text-on-type lift-high"
       >
         <Plus size={24} strokeWidth={3} aria-hidden />
       </button>
@@ -208,6 +208,7 @@ function WeekStrip({ day, today, on, onPick }: StripProps) {
 
 function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: string) => void }) {
   const days = monthOf(day);
+  const cells = [...days, ...Array<null>((7 - (days.length % 7)) % 7).fill(null)];
   const total = days.reduce((sum, one) => sum + (one ? on(one).length : 0), 0);
   return (
     <div className="shrink-0 px-3 pb-2">
@@ -233,14 +234,17 @@ function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: 
         </button>
         <span className="ml-auto text-sm">{toDos(total)}</span>
       </div>
-      <div className="grid grid-cols-7 gap-0.5 text-center">
+      <div className="grid grid-cols-7 pb-0.5 text-center">
         {weekOf(day).map((one) => (
           <span key={one} aria-hidden className="text-xs font-bold">
             {weekdayText(one)[0]}
           </span>
         ))}
-        {days.map((one, index) => {
-          if (!one) return <span key={index} />;
+      </div>
+      {/* The gaps between the days show the color behind them, as lines. */}
+      <div className="grid grid-cols-7 gap-0.5 overflow-hidden rounded-button border-2 border-rule bg-rule text-center">
+        {cells.map((one, index) => {
+          if (!one) return <span key={index} className="bg-surface" />;
           const selected = one === day;
           const count = on(one).length;
           return (
@@ -251,8 +255,8 @@ function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: 
               aria-label={`${dayText(one)}, ${toDos(count)}`}
               title={selected ? "Open this day" : undefined}
               onClick={() => onPick(one)}
-              className={`flex h-9 flex-col items-center justify-center gap-0.5 rounded-button border-2 text-sm leading-none font-bold ${
-                selected ? "border-ink bg-todo text-on-type" : "border-transparent"
+              className={`flex h-9 flex-col items-center justify-center gap-0.5 text-sm leading-none font-bold -outline-offset-3 ${
+                selected ? "bg-todo text-on-type" : "bg-surface"
               }`}
             >
               <span className={one === today && !selected ? "text-accent underline decoration-2" : ""}>
@@ -273,7 +277,7 @@ function WeekDay({ day, selected, children }: { day: string; selected: boolean; 
     if (selected) section.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   return (
-    <section ref={section} className="pb-3">
+    <section ref={section} className="border-b-2 border-rule py-2.5">
       <h3 className={`font-display text-sm font-bold ${selected ? "w-fit rounded-chip bg-todo px-1.5 text-on-type" : ""}`}>
         {dayText(day)}
       </h3>
@@ -284,7 +288,7 @@ function WeekDay({ day, selected, children }: { day: string; selected: boolean; 
 
 function TaskRow({ task, onPlan, onCheck }: { task: Task; onPlan: () => void; onCheck: () => void }) {
   return (
-    <li className="flex items-center gap-2 border-b-2 border-rule text-sm">
+    <li className="flex items-center gap-2 border-t border-rule text-sm first:border-t-0">
       <span aria-hidden className={`h-6 w-2 shrink-0 rounded-[3px] ${colorOf(task.note)}`} />
       <button
         type="button"

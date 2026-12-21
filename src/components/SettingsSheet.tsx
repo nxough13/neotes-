@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { modes } from "./ModeHint";
 import type { Corner } from "../lib/panel";
 import type { Look, Theme } from "../lib/theme";
 import { setReminder, useReminder } from "../lib/unopened";
@@ -38,12 +39,14 @@ type Autostart = { available: boolean; on: boolean };
 
 type Props = {
   look: Look;
+  floating: boolean;
+  onToggleFloating: () => void;
   corner: Corner;
   onDock: (corner: Corner) => void;
   onClose: () => void;
 };
 
-export function SettingsSheet({ look, corner, onDock, onClose }: Props) {
+export function SettingsSheet({ look, floating, onToggleFloating, corner, onDock, onClose }: Props) {
   const [autostart, setAutostart] = useState<Autostart>({ available: false, on: false });
 
   useEffect(() => {
@@ -67,6 +70,26 @@ export function SettingsSheet({ look, corner, onDock, onClose }: Props) {
             className="mt-1 block w-full accent-accent"
           />
         </label>
+
+        <label className="flex items-center gap-3 font-medium">
+          <input
+            type="checkbox"
+            checked={look.customCursor}
+            onChange={(event) => look.setCustomCursor(event.target.checked)}
+            className="size-5 accent-accent"
+          />
+          Neotes mouse cursor
+        </label>
+
+        <div>
+          <Choice
+            name="Window"
+            options={{ widget: "Widget", floating: "Floating" }}
+            value={floating ? "floating" : "widget"}
+            onPick={(mode) => (mode === "floating") !== floating && onToggleFloating()}
+          />
+          <p className="mt-1.5 text-sm">{floating ? modes.floating : modes.widget}</p>
+        </div>
 
         <Choice name="Corner of the screen" options={corners} value={corner} onPick={onDock} />
 

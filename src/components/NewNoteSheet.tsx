@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { JSONContent } from "@tiptap/react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { noteTypes, type NoteType } from "../lib/noteTypes";
 import { sectionHints, templates, type Template } from "../lib/templates";
 import { startVault } from "../lib/vault";
@@ -19,6 +19,7 @@ type Props = { onCreate: (type: NoteType, start: NewNote) => void; onClose: () =
 /** The "+" flow: pick a type, then a template. */
 export function NewNoteSheet({ onCreate, onClose }: Props) {
   const [type, setType] = useState<NewType | null>(null);
+  const reduced = useReducedMotion();
 
   const pick = (type: NewType) => {
     if (type !== "password" && templates[type].length === 1) onCreate(type, templates[type][0]);
@@ -48,15 +49,15 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
           {templates[type].map((template, index) => (
             <motion.li
               key={template.name}
-              initial={{ x: 48, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: index * 0.04, duration: 0.2 }}
+              initial={{ transform: "translateX(48px)", opacity: 0 }}
+              animate={{ transform: "translateX(0px)", opacity: 1 }}
+              transition={reduced ? { duration: 0 } : { delay: index * 0.04, duration: 0.2 }}
             >
               <button
                 type="button"
                 autoFocus={index === 0}
                 onClick={() => onCreate(type, template)}
-                className={`flex size-full flex-col rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
+                className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
               >
                 <Preview content={template.content} />
                 <span className="mt-2 font-display leading-tight font-bold">{template.name}</span>
@@ -73,7 +74,7 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
                 type="button"
                 autoFocus={index === 0}
                 onClick={() => pick(option)}
-                className={`flex size-full flex-col rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[option].color}`}
+                className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[option].color}`}
               >
                 <span className="block font-display font-bold">{noteTypes[option].label}</span>
                 <span className="block text-sm leading-snug">{noteTypes[option].hint}</span>

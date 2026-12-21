@@ -26,10 +26,14 @@ const initial: PanelState = {
  */
 export function usePanel() {
   const [state, setState] = useState(initial);
+  const [loaded, setLoaded] = useState(!isTauri());
 
   useEffect(() => {
     if (!isTauri()) return;
-    const refresh = () => invoke<PanelState>("panel_state").then(setState);
+    const refresh = () => invoke<PanelState>("panel_state").then((state) => {
+        setState(state);
+        setLoaded(true);
+      });
     // Listen first, then read, so a change in between is not missed.
     const listening = listen<PanelState>("panel-state", (event) => setState(event.payload));
     listening.then(refresh).catch(console.error);
@@ -49,6 +53,8 @@ export function usePanel() {
 
   return {
     ...state,
+    /** False until the real state has arrived from Rust. */
+    loaded,
     toggleFloating: () => run("panel_toggle_floating", (s) => ({ ...s, floating: !s.floating })),
     setExpanded: (expanded: boolean) =>
       run("panel_set_expanded", (s) => ({ ...s, expanded }), { expanded }),

@@ -15,7 +15,7 @@ export function IconButton({ icon: Icon, label, onClick, pressed }: Props) {
       aria-pressed={pressed}
       title={label}
       onClick={onClick}
-      className={`grid size-9 shrink-0 place-items-center rounded-button border-2 border-ink shadow-pressed transition-[translate,box-shadow] duration-100 active:translate-0.5 active:shadow-none ${
+      className={`grid size-9 shrink-0 place-items-center rounded-button border-2 border-ink lift ${
         pressed ? "bg-todo text-on-type" : "bg-surface"
       }`}
     >

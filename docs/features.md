@@ -83,6 +83,8 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 
 **Look and feel**
 - [x] Light, Dark, Follow Windows (dark by default)
+- [x] Hover effects on everything you can click
+- [x] Neotes mouse cursor (can be turned off in Settings)
 - [x] Smooth animations (tile to page, sheet, ticks), reduced-motion support
 - [x] Keyboard shortcuts (the list is in Settings, Ctrl+,)
 
