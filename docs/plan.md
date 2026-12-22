@@ -76,6 +76,8 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 2. Phone layout: full-width tiles, full-screen page, bottom "+".
 3. Host the web build for free (GitHub Pages, Netlify or Cloudflare Pages) and install from Chrome.
 
+Done 2026-12-22: the web build is an installable app (vite-plugin-pwa, offline after the first visit) with a full-screen phone layout, a touch Highlighter (tap a word, select the meaning, tap "Highlight as its meaning"), and laptop-only buttons and settings hidden. It is hosted on neo's free Cloudflare account as Workers static assets at https://neotes.neotes.workers.dev, uploaded from the laptop with `npm run deploy:web` (run `npx wrangler login` once). `public/_headers` sets the security headers. Next: Synced + PIN and Send to phone for passwords, the quick capture box, then phone notifications.
+
 ## Phase 7: reminders (1 to 2 weeks)
 1. Clock chip on checklist items; date/time picker with quick options.
 2. Natural language with chrono-node ("tomorrow 6pm", "every 15th").
