@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import {
   addDays,
@@ -66,9 +66,10 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
       onOpen={() => onOpenNote(one.note.id)}
     />
   );
-  /** Classes and to-dos together, by time. To-dos without a time go last. */
-  const mixed = (day: string) =>
-    [
+  /** Exams first (they have no time), then classes and to-dos by time. To-dos without a time go last. */
+  const mixed = (day: string) => [
+    ...exams(day).map(examRow),
+    ...[
       ...classes(day).map((one) => ({ at: one.start, row: classRow(one) })),
       ...on(day).map((task) => ({
         at: task.start ?? Infinity,
@@ -76,9 +77,23 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
       })),
     ]
       .sort((a, b) => a.at - b.at)
-      .map((item) => item.row);
+      .map((item) => item.row),
+  ];
   const on = (day: string) =>
     tasks.filter((task) => task.day === day).sort(byTime);
+  /** Reviewer neotes with their exam on that day. Exams have no time, so they go first. */
+  const exams = (day: string) =>
+    notes.filter(
+      (note) =>
+        note.type === "reviewer" && !note.deletedAt && note.examDate === day,
+    );
+  const examRow = (note: Note) => (
+    <ExamRow
+      key={`exam/${note.id}`}
+      note={note}
+      onOpen={() => onOpenNote(note.id)}
+    />
+  );
   const show = (view: View) => {
     setView(view);
     localStorage.setItem(VIEW_KEY, view);
@@ -137,11 +152,18 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
             day={day}
             today={today}
             on={on}
+            exam={(one) => exams(one).length > 0}
             onPick={(next) => (next === day ? show("day") : setDay(next))}
             onMove={setDay}
           />
         ) : (
-          <WeekStrip day={day} today={today} on={on} onPick={setDay} />
+          <WeekStrip
+            day={day}
+            today={today}
+            on={on}
+            exam={(one) => exams(one).length > 0}
+            onPick={setDay}
+          />
         )}
 
         {hasSchedules && view !== "month" && (
@@ -162,6 +184,11 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
           </div>
         )}
 
+        {view === "day" && exams(day).length > 0 && (
+          <ul className="shrink-0 border-t-2 border-rule px-4 py-1">
+            {exams(day).map(examRow)}
+          </ul>
+        )}
         {view === "day" && (
           <DayHours
             key={day}
@@ -190,7 +217,7 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
         {view === "month" && (
           <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule px-4 pt-2 pb-24">
             <h3 className="font-display text-sm font-bold">{dayText(day)}</h3>
-            {on(day).length + classes(day).length > 0 ? (
+            {on(day).length + classes(day).length + exams(day).length > 0 ? (
               <ul>{mixed(day)}</ul>
             ) : (
               <p className="text-sm">Nothing planned.</p>
@@ -257,8 +284,26 @@ type StripProps = {
   day: string;
   today: string;
   on: (day: string) => Task[];
+  /** Whether a Reviewer has its exam that day. */
+  exam: (day: string) => boolean;
   onPick: (day: string) => void;
 };
+
+/** A small green flag under a day that has an exam. */
+function ExamMark({
+  day,
+  exam,
+}: {
+  day: string;
+  exam: (day: string) => boolean;
+}) {
+  return exam(day) ? (
+    <span
+      aria-hidden
+      className="h-1 w-3 rounded-full border border-ink bg-reviewer"
+    />
+  ) : null;
+}
 
 /** "January 2027", or "Dec 2026 to Jan 2027" for a week that crosses two months. */
 export function weekMonths(day: string) {
@@ -273,7 +318,7 @@ export function weekMonths(day: string) {
   return `${short(first)} to ${short(last)}`;
 }
 
-function WeekStrip({ day, today, on, onPick }: StripProps) {
+function WeekStrip({ day, today, on, exam, onPick }: StripProps) {
   return (
     <>
       <p className="shrink-0 px-4 pb-0.5 text-sm font-bold" aria-live="polite">
@@ -297,7 +342,7 @@ function WeekStrip({ day, today, on, onPick }: StripProps) {
               key={one}
               type="button"
               aria-pressed={selected}
-              aria-label={`${dayText(one)}, ${toDos(count)}`}
+              aria-label={`${dayText(one)}, ${toDos(count)}${exam(one) ? ", exam" : ""}`}
               onClick={() => onPick(one)}
               className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-button border-2 py-1 ${
                 selected
@@ -312,6 +357,7 @@ function WeekStrip({ day, today, on, onPick }: StripProps) {
                 {Number(one.slice(8))}
               </span>
               <Dots count={count} selected={selected} />
+              <ExamMark day={one} exam={exam} />
             </button>
           );
         })}
@@ -333,6 +379,7 @@ function Month({
   day,
   today,
   on,
+  exam,
   onPick,
   onMove,
 }: StripProps & { onMove: (day: string) => void }) {
@@ -384,10 +431,10 @@ function Month({
               key={one}
               type="button"
               aria-pressed={selected}
-              aria-label={`${dayText(one)}, ${toDos(count)}`}
+              aria-label={`${dayText(one)}, ${toDos(count)}${exam(one) ? ", exam" : ""}`}
               title={selected ? "Open this day" : undefined}
               onClick={() => onPick(one)}
-              className={`flex h-9 flex-col items-center justify-center gap-0.5 text-sm leading-none font-bold -outline-offset-3 ${
+              className={`flex h-10 flex-col items-center justify-center gap-0.5 text-sm leading-none font-bold -outline-offset-3 ${
                 selected ? "bg-todo text-on-type" : "bg-surface"
               }`}
             >
@@ -401,6 +448,7 @@ function Month({
                 {Number(one.slice(8))}
               </span>
               <Dots count={count} selected={selected} />
+              <ExamMark day={one} exam={exam} />
             </button>
           );
         })}
@@ -502,6 +550,30 @@ function ClassRow({ one, onOpen }: { one: ClassTime; onOpen: () => void }) {
               .filter(Boolean)
               .map((part) => ` · ${part}`)}
           </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function ExamRow({ note, onOpen }: { note: Note; onOpen: () => void }) {
+  return (
+    <li className="py-1">
+      <button
+        type="button"
+        title="Open the reviewer"
+        onClick={onOpen}
+        className="flex min-h-9 w-full items-center gap-2 rounded-button border-2 border-ink bg-reviewer px-2 text-left text-sm text-on-type"
+      >
+        <CalendarDays
+          size={16}
+          strokeWidth={2.4}
+          aria-hidden
+          className="shrink-0"
+        />
+        <span className="w-14 shrink-0 text-xs font-bold">All day</span>
+        <span className="min-w-0 truncate">
+          <b>Exam</b> · {note.title || "Untitled reviewer"}
         </span>
       </button>
     </li>
