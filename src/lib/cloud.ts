@@ -9,6 +9,7 @@ import { sync, type Remote, type Row } from "./sync";
 
 const ENABLED_KEY = "neotes-sync";
 const PENDING_KEY = "neotes-signing-in";
+const LAST_KEY = "neotes-last-synced";
 const PAUSE_MS = 2000;
 const CHECK_EVERY_MS = 5 * 60_000;
 const PAGE = 200;
@@ -23,6 +24,8 @@ export type Cloud = {
   status: "idle" | "syncing" | "synced" | "offline" | "error";
   /** Something to tell the person, such as why signing in failed. */
   problem: string | null;
+  /** When this device last finished a sync, in milliseconds. */
+  lastSynced: number | null;
 };
 
 let state: Cloud = {
@@ -32,6 +35,7 @@ let state: Cloud = {
   enabled: localStorage.getItem(ENABLED_KEY) !== "off",
   status: "idle",
   problem: null,
+  lastSynced: Number(localStorage.getItem(LAST_KEY)) || null,
 };
 const listeners = new Set<() => void>();
 
@@ -88,8 +92,16 @@ function syncSoon(delay = PAUSE_MS) {
   timer = setTimeout(() => void syncNow(), delay);
 }
 
-async function syncNow() {
+/**
+ * Brings this device up to date now. A copy of Neotes in the background waits until it is shown
+ * again: a phone freezes background pages, and one frozen while writing would hold up the copy
+ * that is in front, so what is typed there would not save.
+ */
+export async function syncNow() {
   if (!session || !state.enabled) return;
+  if (document.visibilityState === "hidden") {
+    return;
+  }
   if (running) {
     again = true;
     return;
@@ -98,7 +110,9 @@ async function syncNow() {
   set({ status: "syncing" });
   try {
     await sync(remote, session.user.id);
-    set({ status: "synced", problem: null });
+    const lastSynced = Date.now();
+    localStorage.setItem(LAST_KEY, String(lastSynced));
+    set({ status: "synced", problem: null, lastSynced });
   } catch (error) {
     // Notes are safe on this device, and the next sync picks up where this one stopped.
     console.error("Could not sync", error);
@@ -123,7 +137,11 @@ function changeSession(next: Session | null) {
     if (!session) return;
     supabase!
       .channel("notes")
-      .on("postgres_changes", { event: "*", schema: "public", table: "notes" }, () => syncSoon(300))
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notes" },
+        () => syncSoon(300),
+      )
       .subscribe();
     syncSoon(0);
   });
@@ -134,7 +152,10 @@ export function startCloud() {
   if (!supabase) return;
   supabase.auth.onAuthStateChange((_event, next) => changeSession(next));
   if (isTauri()) {
-    listen<string>("sign-in", (event) => void finishSignIn(event.payload)).catch(console.error);
+    listen<string>(
+      "sign-in",
+      (event) => void finishSignIn(event.payload),
+    ).catch(console.error);
   }
   liveQuery(() => db.notes.toArray()).subscribe({
     next: () => syncSoon(),
@@ -142,6 +163,11 @@ export function startCloud() {
   });
   window.addEventListener("online", () => syncSoon(0));
   window.addEventListener("focus", () => syncSoon(0));
+  // Back in front, as when switching back to Neotes on a phone.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    syncSoon(0);
+  });
   setInterval(() => syncSoon(0), CHECK_EVERY_MS);
 }
 
@@ -151,12 +177,18 @@ export function setPendingEmail(email: string | null) {
   set({ pendingEmail: email, problem: null });
 }
 
-function explain(error: { message: string; code?: string; status?: number }): string {
-  if (isOffline(error)) return "Could not reach the internet. Check your connection.";
+function explain(error: {
+  message: string;
+  code?: string;
+  status?: number;
+}): string {
+  if (isOffline(error))
+    return "Could not reach the internet. Check your connection.";
   if (error.code === "otp_expired") {
     return "That code or link is wrong, too old, or was already used. Send a new email to try again.";
   }
-  if (error.status === 429) return "Too many tries for now. Wait a while, then try again.";
+  if (error.status === 429)
+    return "Too many tries for now. Wait a while, then try again.";
   return error.message;
 }
 
@@ -168,7 +200,10 @@ export async function sendSignInEmail(email: string) {
     const emailRedirectTo = isTauri()
       ? await invoke<string>("sign_in_wait")
       : window.location.origin;
-    const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo } });
+    const { error } = await supabase!.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo },
+    });
     if (error) set({ problem: explain(error) });
     else setPendingEmail(email);
   } catch (error) {

@@ -33,7 +33,7 @@ import { WordsPage } from "./components/WordsPage";
 import { LookupSheet } from "./components/LookupSheet";
 import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
-import { useCloud } from "./lib/cloud";
+import { syncNow, useCloud } from "./lib/cloud";
 import { createNote, db, updateNote, type Note } from "./lib/db";
 import { countTasks, countWords, toText } from "./lib/noteText";
 import { cardsOf } from "./lib/study";
@@ -127,6 +127,7 @@ function Neotes({ notes }: { notes: Note[] }) {
   const open = useOpenNotes(notes);
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
+  const [syncMenu, setSyncMenu] = useState(false);
   const now = useNow();
   useClassAlerts(notes);
   const tasks = useMemo(() => findTasks(notes), [notes]);
@@ -502,19 +503,62 @@ function Neotes({ notes }: { notes: Note[] }) {
           </span>
           <div className="flex shrink-0">
             {cloud.email && (
-              <button
-                type="button"
-                onClick={() => setSheet("settings")}
-                aria-label={`Signed in. ${cloudText}`}
-                title={`Signed in as ${cloud.email}. ${cloudText}`}
-                className="grid size-9 place-items-center rounded-button"
-              >
-                <CloudIcon
-                  size={18}
-                  strokeWidth={2.4}
-                  className={cloud.status === "syncing" ? "opacity-60" : ""}
-                />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSyncMenu((shown) => !shown)}
+                  aria-label={`Signed in. ${cloudText}`}
+                  aria-expanded={syncMenu}
+                  title={`Signed in as ${cloud.email}. ${cloudText}`}
+                  className="grid size-9 place-items-center rounded-button"
+                >
+                  <CloudIcon
+                    size={18}
+                    strokeWidth={2.4}
+                    className={
+                      cloud.status === "syncing" ? "animate-pulse" : ""
+                    }
+                  />
+                </button>
+                {syncMenu && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setSyncMenu(false)}
+                    />
+                    <div
+                      role="dialog"
+                      aria-label="Sync"
+                      className="absolute right-0 bottom-full z-50 mb-2 w-60 rounded-tile border-2 border-ink bg-surface p-3 text-sm shadow-button"
+                    >
+                      <p className="font-bold">{cloudText}</p>
+                      <p className="mt-0.5 opacity-70">
+                        {cloud.lastSynced
+                          ? `Last synced ${lastSyncedText(cloud.lastSynced, now.getTime())}`
+                          : "Not synced yet on this device"}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={cloud.status === "syncing" || !cloud.enabled}
+                        onClick={() => void syncNow()}
+                        className="mt-3 w-full rounded-button border-2 border-ink bg-todo px-3 py-2 font-bold text-on-type disabled:opacity-50"
+                      >
+                        {cloud.status === "syncing" ? "Syncing…" : "Sync now"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSyncMenu(false);
+                          setSheet("settings");
+                        }}
+                        className="mt-1 w-full px-3 py-2 underline opacity-70"
+                      >
+                        Sync settings
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
             <button
               type="button"
@@ -543,4 +587,18 @@ function Neotes({ notes }: { notes: Note[] }) {
       </main>
     </div>
   );
+}
+
+/** "just now", "5 minutes ago", or a time such as "9:41 AM" for anything older than an hour. */
+function lastSyncedText(at: number, now: number) {
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const time = new Date(at).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return new Date(at).toDateString() === new Date(now).toDateString()
+    ? `at ${time}`
+    : `${new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
