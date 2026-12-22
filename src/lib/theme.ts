@@ -7,7 +7,8 @@ const OPACITY_KEY = "neotes-opacity";
 const CURSOR_KEY = "neotes-cursor";
 const windowsIsDark = window.matchMedia("(prefers-color-scheme: dark)");
 
-const isDark = (theme: Theme) => (theme === "system" ? windowsIsDark.matches : theme === "dark");
+const isDark = (theme: Theme) =>
+  theme === "system" ? windowsIsDark.matches : theme === "dark";
 
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = isDark(theme) ? "dark" : "light";
@@ -21,7 +22,8 @@ function applyCursor(custom: boolean) {
 }
 
 const stored = localStorage.getItem(THEME_KEY);
-const savedTheme: Theme = stored === "light" || stored === "system" ? stored : "dark";
+const savedTheme: Theme =
+  stored === "light" || stored === "system" ? stored : "dark";
 const savedOpacity = Number(localStorage.getItem(OPACITY_KEY)) || 100;
 const savedCursor = localStorage.getItem(CURSOR_KEY) !== "windows";
 applyTheme(savedTheme);
@@ -55,7 +57,15 @@ export function useLook() {
     localStorage.setItem(CURSOR_KEY, customCursor ? "neotes" : "windows");
   }, [customCursor]);
 
-  return { customCursor, setCustomCursor, theme, setTheme, dark: isDark(theme), opacity, setOpacity };
+  return {
+    customCursor,
+    setCustomCursor,
+    theme,
+    setTheme,
+    dark: isDark(theme),
+    opacity,
+    setOpacity,
+  };
 }
 
 export type Look = ReturnType<typeof useLook>;

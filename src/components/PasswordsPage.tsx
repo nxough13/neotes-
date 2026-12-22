@@ -14,6 +14,7 @@ import {
   lockVault,
   makeSynced,
   newAccount,
+  rememberCount,
   seal,
   syncedPinProblem,
   unlockSynced,
@@ -348,6 +349,7 @@ function Accounts({ note }: Pick<PageProps, "note">) {
         .then(async () => {
           const content = await sealing;
           known.current = vaultAttrs(content).sealed!.data;
+          rememberCount(note.id, content, next.length);
           saveSoon(note.id, { content });
         })
         .catch((error) => {
@@ -369,6 +371,7 @@ function Accounts({ note }: Pick<PageProps, "note">) {
         setUnreadable(false);
         if (sealed) {
           known.current = sealed.data;
+          rememberCount(note.id, note.content, found.length);
           setAccounts(found);
         } else {
           change(found);

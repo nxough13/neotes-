@@ -370,3 +370,50 @@ export function makePassword(length = 18): string {
   }
   return made;
 }
+
+/**
+ * How many accounts a synced neote has is part of what is scrambled, so it is only known on a
+ * device that has opened it. Kept here on this device, and only for the version that was opened.
+ */
+const COUNTS_KEY = "neotes-synced-counts";
+
+function syncedCounts(): Record<string, { data: string; count: number }> {
+  try {
+    return JSON.parse(localStorage.getItem(COUNTS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function rememberCount(
+  noteId: string,
+  content: JSONContent | null,
+  count: number,
+) {
+  const { sealed, lock } = vaultAttrs(content);
+  if (!lock || !sealed) return;
+  localStorage.setItem(
+    COUNTS_KEY,
+    JSON.stringify({
+      ...syncedCounts(),
+      [noteId]: { data: sealed.data, count },
+    }),
+  );
+}
+
+/** "3 accounts", or "Locked" for a synced neote not yet opened in this version on this device. */
+export function accountsText(
+  noteId: string,
+  content: JSONContent | null,
+): string {
+  const { lock, sealed, count } = vaultAttrs(content);
+  const known = lock ? syncedCounts()[noteId] : undefined;
+  const shown = lock
+    ? sealed && known?.data === sealed.data
+      ? known.count
+      : null
+    : count;
+  return shown === null
+    ? "Locked"
+    : `${shown} account${shown === 1 ? "" : "s"}`;
+}

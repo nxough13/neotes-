@@ -13,7 +13,9 @@ export type Website = {
 };
 
 export const websitesIn = (content: JSONContent | null): Website[] =>
-  (content?.content ?? []).flatMap((node) => (node.type === "website" ? (node.attrs as Website) : []));
+  (content?.content ?? []).flatMap((node) =>
+    node.type === "website" ? (node.attrs as Website) : [],
+  );
 
 export const websitesDoc = (websites: Website[]): JSONContent => ({
   type: "doc",
@@ -22,21 +24,35 @@ export const websitesDoc = (websites: Website[]): JSONContent => ({
 
 /** "example.com/a" becomes a full address. Null when it is not a web address. */
 export function toUrl(text: string): string | null {
-  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(text) && !/^[^/]+:\d/.test(text) ? text : `https://${text}`;
+  const withScheme =
+    /^[a-z][a-z\d+.-]*:/i.test(text) && !/^[^/]+:\d/.test(text)
+      ? text
+      : `https://${text}`;
   try {
     const url = new URL(withScheme);
-    const isSite = url.hostname === "localhost" || /^[^.].*\.[^.]{2,}$|^[\d.]+$/.test(url.hostname);
-    return /^https?:$/.test(url.protocol) && isSite && !url.username ? url.href : null;
+    const isSite =
+      url.hostname === "localhost" ||
+      /^[^.].*\.[^.]{2,}$|^[\d.]+$/.test(url.hostname);
+    return /^https?:$/.test(url.protocol) && isSite && !url.username
+      ? url.href
+      : null;
   } catch {
     return null;
   }
 }
 
-export const siteName = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+export const siteName = (url: string) =>
+  new URL(url).hostname.replace(/^www\./, "");
 
 export function toTags(text: string): string[] {
   const words = text.toLowerCase().split(/[\s,#]+/);
-  return [...new Set(words.map((word) => word.replace(/[^\p{L}\p{N}_-]/gu, "")).filter(Boolean))];
+  return [
+    ...new Set(
+      words
+        .map((word) => word.replace(/[^\p{L}\p{N}_-]/gu, ""))
+        .filter(Boolean),
+    ),
+  ];
 }
 
 /** Reads "https://coolors.co color palettes #tools": a link, a description and tags, in any order. */
@@ -60,21 +76,34 @@ export function readLink(text: string): Omit<Website, "id" | "icon"> | null {
 type Page = { html: string; url: string };
 
 /** The page's own title and icon. Only in the app: browsers do not let one site read another. */
-export async function lookUp(url: string): Promise<{ title: string | null; icon: string | null }> {
+export async function lookUp(
+  url: string,
+): Promise<{ title: string | null; icon: string | null }> {
   if (!isTauri()) return { title: null, icon: null };
   const page = await invoke<Page>("website_page", { url });
   const { title, iconUrl } = readPage(page.html, page.url);
-  const data = await invoke<string>("website_icon", { url: iconUrl }).catch(() => null);
+  const data = await invoke<string>("website_icon", { url: iconUrl }).catch(
+    () => null,
+  );
   return { title, icon: data && (await shrink(data).catch(() => null)) };
 }
 
 /** Nothing in the page runs or loads: DOMParser only reads it. */
 export function readPage(html: string, url: string) {
   const page = new DOMParser().parseFromString(html, "text/html");
-  const meta = page.querySelector('meta[property="og:title"]')?.getAttribute("content");
-  const title = (page.querySelector("title")?.textContent || meta || "").replace(/\s+/g, " ").trim();
-  const link = page.querySelector('link[rel~="icon" i]')?.getAttribute("href") ?? "/favicon.ico";
-  return { title: title.slice(0, 200) || null, iconUrl: new URL(link, url).href };
+  const meta = page
+    .querySelector('meta[property="og:title"]')
+    ?.getAttribute("content");
+  const title = (page.querySelector("title")?.textContent || meta || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const link =
+    page.querySelector('link[rel~="icon" i]')?.getAttribute("href") ??
+    "/favicon.ico";
+  return {
+    title: title.slice(0, 200) || null,
+    iconUrl: new URL(link, url).href,
+  };
 }
 
 async function shrink(data: string): Promise<string> {

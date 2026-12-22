@@ -45,7 +45,7 @@ import { useLook } from "./lib/theme";
 import { markOpened } from "./lib/unopened";
 import { useNow } from "./lib/useNow";
 import { useStable } from "./lib/useStable";
-import { vaultAttrs } from "./lib/vault";
+import { accountsText } from "./lib/vault";
 import { websitesIn } from "./lib/websites";
 import { scheduleIn } from "./lib/schedule";
 import { wordsIn } from "./lib/words";
@@ -59,15 +59,12 @@ const UNDO_MS = 10_000;
 const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
-function summary({ type, content }: Note): string {
+function summary({ id, type, content }: Note): string {
   if (type === "todo" || type === "grocery") {
     const { total, done } = countTasks(content);
     return plural(total - done, "item") + " left";
   }
-  if (type === "password") {
-    const { synced, count } = vaultAttrs(content);
-    return synced ? "Synced + PIN" : plural(count, "account");
-  }
+  if (type === "password") return accountsText(id, content);
   if (type === "website") return plural(websitesIn(content).length, "link");
   if (type === "word") return plural(wordsIn(content).length, "word");
   if (type === "schedule") {
@@ -273,6 +270,7 @@ function Neotes({ notes }: { notes: Note[] }) {
     [...ids].reverse().forEach(openNote),
   );
   const showPlanner = useStable(openPlanner);
+  const trashFromHome = useStable((note: Note) => void moveToTrash(note));
   const showNew = useCallback(() => setSheet("new"), []);
 
   const noteCount = notes.filter((note) => !note.deletedAt).length;
@@ -287,6 +285,7 @@ function Neotes({ notes }: { notes: Note[] }) {
       onOpenAll={openAll}
       onNew={showNew}
       onPlanner={showPlanner}
+      onTrash={trashFromHome}
     />
   );
 

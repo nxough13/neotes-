@@ -24,7 +24,12 @@ export type Note = {
   updatedAt: number;
   /** Set while the note is in the Trash. */
   deletedAt: number | null;
+  /** Set while the note is archived: off the home screen, still in search. */
+  archivedAt?: number | null;
 };
+
+/** In use: not in the Trash and not archived. Archived neotes' reminders, classes and exams rest too. */
+export const isLive = (note: Note) => !note.deletedAt && !note.archivedAt;
 
 /** An older copy of a note, for its history. */
 export type NoteVersion = {
@@ -46,10 +51,21 @@ export type SyncState = { key: "state"; userId: string; cursor: number };
 /** When a note was last looked at on this device, for the "not opened in a while" reminder. */
 export type OpenedNote = { id: string; at: number; muted?: boolean };
 
-export type Setting = { key: "unopened"; on: boolean; days: number; snoozedUntil: number };
+export type Setting = {
+  key: "unopened";
+  on: boolean;
+  days: number;
+  snoozedUntil: number;
+};
 
 /** One row: the key that opens the saved passwords, scrambled with the PIN. See vault.ts. */
-export type Vault = { key: "vault"; salt: string; rounds: number; iv: string; data: string };
+export type Vault = {
+  key: "vault";
+  salt: string;
+  rounds: number;
+  iv: string;
+  data: string;
+};
 
 export const db = new Dexie("neotes") as Dexie & {
   notes: EntityTable<Note, "id">;
@@ -81,7 +97,11 @@ export type NoteChanges = Partial<Omit<Note, "id" | "createdAt" | "updatedAt">>;
 
 export async function createNote(
   type: NoteType,
-  start: { title?: string; content?: JSONContent | null; deviceOnly?: boolean } = {},
+  start: {
+    title?: string;
+    content?: JSONContent | null;
+    deviceOnly?: boolean;
+  } = {},
 ): Promise<string> {
   const now = Date.now();
   const id = crypto.randomUUID();
@@ -151,11 +171,17 @@ export const versionsOf = (noteId: string) => versions(noteId).toArray();
 /** History and the Trash go back 30 days. Runs when Neotes starts. */
 export async function removeExpired(now = Date.now()) {
   await db.transaction("rw", db.notes, db.noteVersions, db.opened, async () => {
-    const expired = await db.notes.where("deletedAt").between(1, now - KEEP_MS).primaryKeys();
+    const expired = await db.notes
+      .where("deletedAt")
+      .between(1, now - KEEP_MS)
+      .primaryKeys();
     await db.notes.bulkDelete(expired);
     await db.noteVersions.where("noteId").anyOf(expired).delete();
     await db.opened.bulkDelete(expired);
-    await db.noteVersions.where("savedAt").below(now - KEEP_MS).delete();
+    await db.noteVersions
+      .where("savedAt")
+      .below(now - KEEP_MS)
+      .delete();
   });
 }
 
@@ -170,4 +196,25 @@ export async function discardIfUntouched(id: string) {
       await db.notes.delete(id);
     }
   });
+}
+
+/**
+ * Deletes neotes for good, with their history. Sync then deletes them online and on other devices,
+ * because a neote that is gone here is sent as deleted.
+ */
+export async function deleteForever(ids: string[]) {
+  await db.transaction("rw", db.notes, db.noteVersions, db.opened, async () => {
+    await db.notes.bulkDelete(ids);
+    await db.noteVersions.where("noteId").anyOf(ids).delete();
+    await db.opened.bulkDelete(ids);
+  });
+}
+
+/** Everything in the Trash, deleted for good. */
+export async function emptyTrash() {
+  const ids = await db.notes
+    .filter((note) => Boolean(note.deletedAt))
+    .primaryKeys();
+  await deleteForever(ids);
+  return ids.length;
 }

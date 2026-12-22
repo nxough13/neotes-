@@ -13,7 +13,8 @@ export async function exportNote(
   const cleaned = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-").slice(0, 80);
   const name = cleaned.replace(/[. ]+$/, "") || "Untitled";
 
-  if (isTauri()) return invoke<boolean>("export_note", { name, extension, text });
+  if (isTauri())
+    return invoke<boolean>("export_note", { name, extension, text });
 
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));

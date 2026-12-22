@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import "../lib/theme";
-import { captureToNote } from "../lib/capture";
-import { createNote, updateNote } from "../lib/db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { QUICK_TITLE } from "../lib/capture";
+import { capturable, saveCapture } from "../lib/captureTo";
+import { db, isLive } from "../lib/db";
 import { saveWord, wordListId } from "../lib/wordList";
 import { lookUp, type Lookup } from "../lib/words";
 import { bigButton } from "./styles";
@@ -18,6 +20,17 @@ export function QuickCapture() {
     lookup: Lookup | null;
   } | null>(null);
   const [done, setDone] = useState("");
+  const [target, setTarget] = useState("quick");
+  const [wordTarget, setWordTarget] = useState("latest");
+  const notes = useLiveQuery(() => db.notes.toArray(), []) ?? [];
+  const recent = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
+  const places = recent
+    .filter((note) => capturable(note) && note.title !== QUICK_TITLE)
+    .slice(0, 30);
+  const wordLists = recent.filter(
+    (note) => isLive(note) && !note.conflictOf && note.type === "word",
+  );
+  const looking = text.trim().startsWith("?");
   const box = useRef<HTMLTextAreaElement>(null);
 
   // Each time it is opened again, start clean with the cursor in the box.
@@ -26,6 +39,8 @@ export function QuickCapture() {
       setText("");
       setResult(null);
       setDone("");
+      setTarget("quick");
+      setWordTarget("latest");
       box.current?.focus();
     };
     window.addEventListener("focus", fresh);
@@ -61,17 +76,20 @@ export function QuickCapture() {
       if (term) await look(term);
       return;
     }
-    const { title, content } = captureToNote(typed);
-    const id = await createNote("note");
-    // Saved as a change, so it syncs like anything typed in Neotes.
-    await updateNote(id, { title, content });
-    finish("Saved as a new Note");
+    try {
+      finish(`Added to ${await saveCapture(typed, target)}`);
+    } catch (error) {
+      console.error(error);
+      setDone("Could not save. Pick another neote and try again.");
+    }
   };
 
   const keepWord = async () => {
     if (!result?.lookup || result.lookup.kind !== "found") return;
-    await saveWord(await wordListId(), result.term, result.lookup.meanings[0]);
-    finish(`Added "${result.term}" to your Words`);
+    const list = wordTarget === "latest" ? await wordListId() : wordTarget;
+    await saveWord(list, result.term, result.lookup.meanings[0]);
+    const name = notes.find((note) => note.id === list)?.title || "your Words";
+    finish(`Added "${result.term}" to ${name}`);
   };
 
   const lookup = result?.lookup;
@@ -172,16 +190,117 @@ export function QuickCapture() {
           </div>
         )}
 
+        <div className="flex items-start gap-2 border-t-2 border-ink/20 px-3 py-1.5 text-sm font-medium">
+          <span className="py-1">{looking ? "Add words to" : "Add to"}</span>
+          {looking ? (
+            <Picker
+              value={wordTarget}
+              onPick={(picked) => {
+                setWordTarget(picked);
+                box.current?.focus();
+              }}
+              options={[
+                {
+                  value: "latest",
+                  label: wordLists[0]?.title || "A new Words list",
+                },
+                ...wordLists.slice(1).map((note) => ({
+                  value: note.id,
+                  label: note.title || "Untitled",
+                })),
+              ]}
+            />
+          ) : (
+            <Picker
+              value={target}
+              onPick={(picked) => {
+                setTarget(picked);
+                box.current?.focus();
+              }}
+              options={[
+                { value: "quick", label: QUICK_TITLE },
+                { value: "new", label: "A new Note" },
+                ...places.map((note) => ({
+                  value: note.id,
+                  label: note.title || "Untitled",
+                })),
+              ]}
+            />
+          )}
+        </div>
         <p className="flex items-center gap-1.5 border-t-2 border-ink/20 px-3 py-1.5 text-xs opacity-75">
           {done ? (
             <>
               <Check size={14} strokeWidth={3} aria-hidden /> {done}
             </>
+          ) : looking ? (
+            "Enter looks it up · Esc closes"
           ) : (
             "Enter saves · Shift+Enter for a new line · Esc closes"
           )}
         </p>
       </div>
+    </div>
+  );
+}
+
+type Option = { value: string; label: string };
+
+/**
+ * A list that opens inside the box. A real drop-down opens as its own little window on Windows,
+ * which would make the box think it was left and close.
+ */
+function Picker({
+  value,
+  options,
+  onPick,
+}: {
+  value: string;
+  options: Option[];
+  onPick: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current =
+    options.find((option) => option.value === value) ?? options[0];
+  return (
+    <div className="min-w-0 flex-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex h-8 w-full items-center justify-between gap-2 rounded-button border-2 border-ink bg-surface px-2 text-left"
+      >
+        <span className="truncate">{current?.label}</span>
+        <ChevronDown
+          size={14}
+          strokeWidth={2.6}
+          aria-hidden
+          className="shrink-0"
+        />
+      </button>
+      {open && (
+        <ul
+          role="listbox"
+          className="mt-1 max-h-36 overflow-y-auto rounded-button border-2 border-ink bg-surface p-1"
+        >
+          {options.map((option) => (
+            <li key={option.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                onClick={() => {
+                  onPick(option.value);
+                  setOpen(false);
+                }}
+                className={`w-full truncate rounded-chip px-2 py-1 text-left hover:bg-paper ${option.value === value ? "font-bold" : ""}`}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

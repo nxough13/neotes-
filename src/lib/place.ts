@@ -13,7 +13,17 @@ export function placeNear(
   const above = anchor.top - gap - margin;
   // Below when it fits, above when only that fits, else the side with more room.
   const goUp = size.height > below && (size.height <= above || above > below);
-  const top = goUp ? Math.max(margin, anchor.top - gap - size.height) : anchor.bottom + gap;
-  const left = Math.min(Math.max(margin, anchor.left), Math.max(margin, view.width - margin - size.width));
-  return { left, top, above: goUp, maxHeight: Math.max(goUp ? above : below, 0) };
+  const top = goUp
+    ? Math.max(margin, anchor.top - gap - size.height)
+    : anchor.bottom + gap;
+  const left = Math.min(
+    Math.max(margin, anchor.left),
+    Math.max(margin, view.width - margin - size.width),
+  );
+  return {
+    left,
+    top,
+    above: goUp,
+    maxHeight: Math.max(goUp ? above : below, 0),
+  };
 }

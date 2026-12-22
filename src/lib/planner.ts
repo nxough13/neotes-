@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/react";
 import { saveNow } from "./autosave";
 import { parseDue } from "./dates";
-import { createNote, db, updateNote, type Note } from "./db";
+import { createNote, db, isLive, updateNote, type Note } from "./db";
 import { inlineText } from "./noteText";
 import { nextDue, type Repeat } from "./reminders";
 import { dayKey } from "./dates";
@@ -46,12 +46,15 @@ export type TaskPlan = {
 export function findTasks(notes: Note[]): Task[] {
   return notes.flatMap((note) => {
     // The other version of a clash would show everything twice.
-    if (note.deletedAt || note.conflictOf) return [];
+    if (!isLive(note) || note.conflictOf) return [];
     const tasks: Task[] = [];
     const visit = (node: JSONContent, path: number[]) => {
       if (node.type === "taskItem") {
-        const { due, checked, minutes, remind, repeat, snooze } = node.attrs ?? {};
-        const text = node.content?.[0] ? inlineText(node.content[0]).trim() : "";
+        const { due, checked, minutes, remind, repeat, snooze } =
+          node.attrs ?? {};
+        const text = node.content?.[0]
+          ? inlineText(node.content[0]).trim()
+          : "";
         if (text && (due || (note.type === "todo" && !checked))) {
           tasks.push({
             note,
@@ -74,7 +77,8 @@ export function findTasks(notes: Note[]): Task[] {
 }
 
 /** Timed ones first, by time. */
-export const byTime = (a: Task, b: Task) => (a.start ?? 1440) - (b.start ?? 1440);
+export const byTime = (a: Task, b: Task) =>
+  (a.start ?? 1440) - (b.start ?? 1440);
 
 export const taskKey = (task: Task) => `${task.note.id}/${task.path.join(".")}`;
 
@@ -86,19 +90,34 @@ export async function editTask(task: Task, plan: TaskPlan) {
     if (!note?.content) return;
     const content = structuredClone(note.content);
     let list: JSONContent = content;
-    for (const index of task.path.slice(0, -1)) list = list.content?.[index] ?? {};
+    for (const index of task.path.slice(0, -1))
+      list = list.content?.[index] ?? {};
     const item = list.content?.[task.path.at(-1)!];
-    if (item?.type !== "taskItem" || inlineText(item.content?.[0] ?? {}).trim() !== task.text) return;
+    if (
+      item?.type !== "taskItem" ||
+      inlineText(item.content?.[0] ?? {}).trim() !== task.text
+    )
+      return;
     item.attrs = { ...item.attrs, ...plan };
     // A repeating to-do that is done comes back, unticked, on its next day.
     if (plan.checked && item.attrs.repeat && item.attrs.due) {
-      item.attrs = { ...item.attrs, ...rollForward(item.attrs.due, item.attrs.repeat) };
+      item.attrs = {
+        ...item.attrs,
+        ...rollForward(item.attrs.due, item.attrs.repeat),
+      };
     }
     // A new time or a new reminder starts fresh.
-    if ("due" in plan || "remind" in plan) item.attrs.snooze = plan.snooze ?? null;
-    if ("checked" in plan && (note.type === "todo" || note.type === "grocery")) {
+    if ("due" in plan || "remind" in plan)
+      item.attrs.snooze = plan.snooze ?? null;
+    if (
+      "checked" in plan &&
+      (note.type === "todo" || note.type === "grocery")
+    ) {
       // Ticked items go last, as they do on the page.
-      list.content!.sort((a, b) => Number(a.attrs?.checked ?? false) - Number(b.attrs?.checked ?? false));
+      list.content!.sort(
+        (a, b) =>
+          Number(a.attrs?.checked ?? false) - Number(b.attrs?.checked ?? false),
+      );
     }
     await updateNote(note.id, { content });
   });
@@ -111,7 +130,10 @@ export async function addTask(
   text: string,
   due: string,
   minutes: number,
-  extra: { remind: number | null; repeat: Repeat | null } = { remind: null, repeat: null },
+  extra: { remind: number | null; repeat: Repeat | null } = {
+    remind: null,
+    repeat: null,
+  },
 ) {
   await saveNow();
   const item: JSONContent = {
@@ -122,7 +144,10 @@ export async function addTask(
   const home = await db.notes
     .where("type")
     .equals("todo")
-    .filter((note) => !note.deletedAt && !note.conflictOf && note.title === PLANNER_TITLE)
+    .filter(
+      (note) =>
+        !note.deletedAt && !note.conflictOf && note.title === PLANNER_TITLE,
+    )
     .first();
   const id = home?.id ?? (await createNote("todo", { title: PLANNER_TITLE }));
   const blocks = home?.content?.content ?? [];
@@ -132,7 +157,10 @@ export async function addTask(
   await updateNote(id, {
     content: {
       type: "doc",
-      content: at < 0 ? [...blocks, longer] : blocks.map((block, index) => (index === at ? longer : block)),
+      content:
+        at < 0
+          ? [...blocks, longer]
+          : blocks.map((block, index) => (index === at ? longer : block)),
     },
   });
 }
@@ -140,7 +168,10 @@ export async function addTask(
 export type Placed<T> = { item: T; lane: number; lanes: number };
 
 /** Puts things that overlap next to each other. `lanes` is how many share that stretch. */
-export function layOut<T>(items: T[], range: (item: T) => [from: number, to: number]): Placed<T>[] {
+export function layOut<T>(
+  items: T[],
+  range: (item: T) => [from: number, to: number],
+): Placed<T>[] {
   const placed: Placed<T>[] = [];
   let group: Placed<T>[] = [];
   let ends: number[] = [];

@@ -53,7 +53,9 @@ async function pull(remote: Remote) {
 }
 
 async function push(remote: Remote) {
-  const known = new Map((await db.synced.toArray()).map((entry) => [entry.id, entry]));
+  const known = new Map(
+    (await db.synced.toArray()).map((entry) => [entry.id, entry]),
+  );
   const notes = await db.notes.toArray();
   for (const note of notes) {
     if (note.deviceOnly) continue;
@@ -105,7 +107,8 @@ async function receive({ id, rev, data }: Row) {
       return;
     }
 
-    if (local && !same(local.content, data.content)) await keepVersion(local, 0);
+    if (local && !same(local.content, data.content))
+      await keepVersion(local, 0);
     await db.synced.put({ id, rev, base: data });
     if (!changedHere) {
       await db.notes.put(data);
@@ -133,6 +136,7 @@ const mergedFields = [
   "pinned",
   "examDate",
   "deletedAt",
+  "archivedAt",
   "conflictOf",
 ] as const;
 
@@ -144,7 +148,8 @@ const mergedFields = [
 export function merge(base: Note | null, local: Note, remote: Note) {
   const changed = (note: Note, field: (typeof mergedFields)[number]) =>
     !base || !same(note[field], base[field]);
-  const changedText = (note: Note) => changed(note, "title") || changed(note, "content");
+  const changedText = (note: Note) =>
+    changed(note, "title") || changed(note, "content");
 
   const merged: Note = { ...remote };
   for (const field of mergedFields) {
@@ -152,7 +157,9 @@ export function merge(base: Note | null, local: Note, remote: Note) {
   }
   const clash = (["title", "content"] as const).some(
     (field) =>
-      changed(local, field) && changed(remote, field) && !same(local[field], remote[field]),
+      changed(local, field) &&
+      changed(remote, field) &&
+      !same(local[field], remote[field]),
   );
 
   // Moved to the Trash on one device while the other was still writing in it: keep it.
@@ -162,7 +169,10 @@ export function merge(base: Note | null, local: Note, remote: Note) {
   }
   merged.tags = findTags(merged.title, merged.content);
 
-  const nothingToSend = mergedFields.every((field) => same(merged[field], remote[field]));
-  if (!nothingToSend) merged.updatedAt = Math.max(Date.now(), remote.updatedAt + 1);
+  const nothingToSend = mergedFields.every((field) =>
+    same(merged[field], remote[field]),
+  );
+  if (!nothingToSend)
+    merged.updatedAt = Math.max(Date.now(), remote.updatedAt + 1);
   return { merged, clash };
 }

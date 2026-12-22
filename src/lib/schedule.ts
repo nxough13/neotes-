@@ -1,12 +1,21 @@
 import type { JSONContent } from "@tiptap/react";
 import { addDays, dayKey, parseDay } from "./dates";
-import type { Note } from "./db";
+import { isLive, type Note } from "./db";
 import type { NoteColor } from "./noteTypes";
 
 /** Monday is 0, Sunday is 6. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-export const weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-export const weekdayOf = (day: string) => ((parseDay(day).getDay() + 6) % 7) as Weekday;
+export const weekdayNames = [
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+  "Sun",
+] as const;
+export const weekdayOf = (day: string) =>
+  ((parseDay(day).getDay() + 6) % 7) as Weekday;
 
 /** One class, or shift, that happens every week on the same days. */
 export type Lesson = {
@@ -42,19 +51,37 @@ export const templates = {
     name: "Class schedule",
     hint: "Subjects, rooms, teachers, online or face to face",
     title: "1st Sem classes",
-    words: { thing: "class", things: "classes", subject: "Subject", room: "Room", teacher: "Teacher" },
+    words: {
+      thing: "class",
+      things: "classes",
+      subject: "Subject",
+      room: "Room",
+      teacher: "Teacher",
+    },
   },
   shifts: {
     name: "Work shifts",
     hint: "Shifts that repeat each week",
     title: "Work shifts",
-    words: { thing: "shift", things: "shifts", subject: "Shift", room: "Place", teacher: "With" },
+    words: {
+      thing: "shift",
+      things: "shifts",
+      subject: "Shift",
+      room: "Place",
+      teacher: "With",
+    },
   },
   blank: {
     name: "Blank schedule",
     hint: "Any weekly routine",
     title: "My week",
-    words: { thing: "event", things: "events", subject: "Name", room: "Place", teacher: "With" },
+    words: {
+      thing: "event",
+      things: "events",
+      subject: "Name",
+      room: "Place",
+      teacher: "With",
+    },
   },
 };
 export type Template = keyof typeof templates;
@@ -74,7 +101,11 @@ export type Schedule = {
 
 export const NOTIFY_BEFORE = 30;
 
-export const newSchedule = (template: Template, starts: string | null, ends: string | null): Schedule => ({
+export const newSchedule = (
+  template: Template,
+  starts: string | null,
+  ends: string | null,
+): Schedule => ({
   template,
   starts,
   ends,
@@ -86,7 +117,10 @@ export const newSchedule = (template: Template, starts: string | null, ends: str
 
 export const scheduleIn = (content: JSONContent | null): Schedule => {
   const node = content?.content?.find((one) => one.type === "schedule");
-  return { ...newSchedule("classes", null, null), ...(node?.attrs as Partial<Schedule>) };
+  return {
+    ...newSchedule("classes", null, null),
+    ...(node?.attrs as Partial<Schedule>),
+  };
 };
 
 export const scheduleDoc = (schedule: Schedule): JSONContent => ({
@@ -94,7 +128,8 @@ export const scheduleDoc = (schedule: Schedule): JSONContent => ({
   content: [{ type: "schedule", attrs: schedule }],
 });
 
-export const wordsFor = (schedule: Schedule) => (templates[schedule.template] ?? templates.blank).words;
+export const wordsFor = (schedule: Schedule) =>
+  (templates[schedule.template] ?? templates.blank).words;
 
 /** The short name on the timetable: the first word, cut to 4 letters. "Biology 101" is BIOL, "PE 2" is PE. */
 export function shortName(lesson: Pick<Lesson, "short" | "subject">): string {
@@ -130,7 +165,8 @@ export type Session = {
 };
 
 export const inTerm = (schedule: Schedule, day: string) =>
-  (!schedule.starts || day >= schedule.starts) && (!schedule.ends || day <= schedule.ends);
+  (!schedule.starts || day >= schedule.starts) &&
+  (!schedule.ends || day <= schedule.ends);
 
 /** The day's classes, by time. Cancelled ones are included, marked. */
 export function sessionsOn(schedule: Schedule, day: string): Session[] {
@@ -139,7 +175,10 @@ export function sessionsOn(schedule: Schedule, day: string): Session[] {
   return schedule.lessons
     .filter((lesson) => lesson.days.includes(weekday))
     .map((lesson) => {
-      const change = schedule.changes.find((one) => one.lessonId === lesson.id && one.day === day) ?? null;
+      const change =
+        schedule.changes.find(
+          (one) => one.lessonId === lesson.id && one.day === day,
+        ) ?? null;
       return {
         lesson,
         day,
@@ -154,33 +193,59 @@ export function sessionsOn(schedule: Schedule, day: string): Session[] {
 }
 
 /** Sets or clears the change for one class on one day. */
-export function changeDay(schedule: Schedule, lessonId: string, day: string, change: Omit<Change, "lessonId" | "day"> | null): Schedule {
-  const others = schedule.changes.filter((one) => !(one.lessonId === lessonId && one.day === day));
-  return { ...schedule, changes: change ? [...others, { lessonId, day, ...change }] : others };
+export function changeDay(
+  schedule: Schedule,
+  lessonId: string,
+  day: string,
+  change: Omit<Change, "lessonId" | "day"> | null,
+): Schedule {
+  const others = schedule.changes.filter(
+    (one) => !(one.lessonId === lessonId && one.day === day),
+  );
+  return {
+    ...schedule,
+    changes: change ? [...others, { lessonId, day, ...change }] : others,
+  };
 }
 
 /** Other classes that share a day and some time with this one. */
-export function clashes(schedule: Schedule, lesson: Lesson): { lesson: Lesson; day: Weekday }[] {
+export function clashes(
+  schedule: Schedule,
+  lesson: Lesson,
+): { lesson: Lesson; day: Weekday }[] {
   return schedule.lessons.flatMap((other) =>
-    other.id === lesson.id || other.start >= lesson.end || lesson.start >= other.end
+    other.id === lesson.id ||
+    other.start >= lesson.end ||
+    lesson.start >= other.end
       ? []
-      : lesson.days.filter((day) => other.days.includes(day)).map((day) => ({ lesson: other, day })),
+      : lesson.days
+          .filter((day) => other.days.includes(day))
+          .map((day) => ({ lesson: other, day })),
   );
 }
 
 /** Changes for days long gone are not needed. */
 export function withoutOldChanges(schedule: Schedule, today: string): Schedule {
   const keepFrom = addDays(today, -60);
-  return { ...schedule, changes: schedule.changes.filter((change) => change.day >= keepFrom) };
+  return {
+    ...schedule,
+    changes: schedule.changes.filter((change) => change.day >= keepFrom),
+  };
 }
 
 /** A session together with the neote it comes from. */
 export type ClassTime = Session & { note: Note };
 
 /** Classes from every schedule that shows them in the Planner. */
-export function classesOn(notes: Note[], day: string, all = false): ClassTime[] {
+export function classesOn(
+  notes: Note[],
+  day: string,
+  all = false,
+): ClassTime[] {
   return notes
-    .filter((note) => note.type === "schedule" && !note.deletedAt && !note.conflictOf)
+    .filter(
+      (note) => note.type === "schedule" && isLive(note) && !note.conflictOf,
+    )
     .flatMap((note) => {
       const schedule = scheduleIn(note.content);
       if (!all && !schedule.inPlanner) return [];
@@ -204,24 +269,40 @@ export function nextClass(notes: Note[], now: Date): ClassTime | null {
   return null;
 }
 
-export const sessionKey = (one: ClassTime) => `${one.note.id}/${one.lesson.id}/${one.day}`;
+export const sessionKey = (one: ClassTime) =>
+  `${one.note.id}/${one.lesson.id}/${one.day}`;
 
 /** Classes that start within 30 minutes and have not been announced yet. */
-export function classesToAnnounce(notes: Note[], now: Date, announced: Set<string>): ClassTime[] {
+export function classesToAnnounce(
+  notes: Note[],
+  now: Date,
+  announced: Set<string>,
+): ClassTime[] {
   const minute = minuteOf(now);
   return notes
-    .filter((note) => note.type === "schedule" && !note.deletedAt && !note.conflictOf)
+    .filter(
+      (note) => note.type === "schedule" && isLive(note) && !note.conflictOf,
+    )
     .flatMap((note) => {
       const schedule = scheduleIn(note.content);
       if (!schedule.notify) return [];
-      return sessionsOn(schedule, dayKey(now)).map((session) => ({ ...session, note }));
+      return sessionsOn(schedule, dayKey(now)).map((session) => ({
+        ...session,
+        note,
+      }));
     })
     .filter(
       (one) =>
-        !one.cancelled && one.start > minute && one.start - minute <= NOTIFY_BEFORE && !announced.has(sessionKey(one)),
+        !one.cancelled &&
+        one.start > minute &&
+        one.start - minute <= NOTIFY_BEFORE &&
+        !announced.has(sessionKey(one)),
     );
 }
 
 /** "Mon, Wed, Fri" */
 export const daysText = (days: Weekday[]) =>
-  [...days].sort((a, b) => a - b).map((day) => weekdayNames[day]).join(", ");
+  [...days]
+    .sort((a, b) => a - b)
+    .map((day) => weekdayNames[day])
+    .join(", ");

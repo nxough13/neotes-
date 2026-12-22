@@ -48,14 +48,28 @@ export function examCountdown(day: string, today = new Date()): string {
   return days > 0 ? `In ${days} days` : "Done";
 }
 
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const time = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
 const weekdayName = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const longDate = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
-const monthAndYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const shortDate = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+const longDate = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+const monthAndYear = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+});
 
 /** `minutes` counts from midnight. */
-export const timeText = (minutes: number) => time.format(new Date(2000, 0, 1, 0, minutes));
+export const timeText = (minutes: number) =>
+  time.format(new Date(2000, 0, 1, 0, minutes));
 export const weekdayText = (day: string) => weekdayName.format(parseDay(day));
 export const dayText = (day: string) => longDate.format(parseDay(day));
 export const monthText = (day: string) => monthAndYear.format(parseDay(day));
@@ -65,7 +79,8 @@ export function dueText(due: string, today = dayKey(new Date())): string {
   const { day, start } = parseDue(due);
   const away = daysBetween(today, day);
   if (away === 0) return start === null ? "Today" : timeText(start);
-  if (away > 0 && away < 7) return weekdayText(day) + (start === null ? "" : ` ${timeText(start)}`);
+  if (away > 0 && away < 7)
+    return weekdayText(day) + (start === null ? "" : ` ${timeText(start)}`);
   return shortDate.format(parseDay(day));
 }
 
@@ -77,7 +92,8 @@ export function parseDue(due: string): { day: string; start: number | null } {
   return { day, start: hours * 60 + minutes };
 }
 
-export const clockText = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+export const clockText = (minutes: number) =>
+  `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
 export const toDue = (day: string, start: number | null) =>
   start === null ? day : `${day}T${clockText(start)}`;

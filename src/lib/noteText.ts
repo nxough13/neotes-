@@ -11,10 +11,14 @@ export type Line = { text: string; checked?: boolean };
 export const PAIR = /^(.*\S)\s+::\s+(\S.*)$/;
 
 export const inlineText = (node: JSONContent) =>
-  (node.content ?? []).map((c) => (c.type === "hardBreak" ? "\n" : (c.text ?? ""))).join("");
+  (node.content ?? [])
+    .map((c) => (c.type === "hardBreak" ? "\n" : (c.text ?? "")))
+    .join("");
 
 const isTextblock = (node: JSONContent) =>
-  node.type === "paragraph" || node.type === "heading" || node.type === "codeBlock";
+  node.type === "paragraph" ||
+  node.type === "heading" ||
+  node.type === "codeBlock";
 
 const withQuantity = (text: string, item: JSONContent) =>
   item.attrs?.quantity ? `${text} (${item.attrs.quantity})` : text;
@@ -30,20 +34,28 @@ export function noteLines(content: JSONContent | null): Line[] {
       const { term, meaning } = node.attrs!;
       lines.push({ text: meaning ? `${term}: ${meaning}` : term });
     } else if (node.type === "schedule") {
-      lines.push(...scheduleLines({ type: "doc", content: [node] }).map((text) => ({ text })));
+      lines.push(
+        ...scheduleLines({ type: "doc", content: [node] }).map((text) => ({
+          text,
+        })),
+      );
     } else if (node.type === "vault") {
-      const { count } = node.attrs!;
-      lines.push({ text: `${count} account${count === 1 ? "" : "s"}` });
+      // Shown by the tile itself, which knows the count of synced ones too.
     } else if (node.type === "taskItem") {
       // Only the item's own first line has the checkbox; sub-tasks bring their own.
       const [first, ...rest] = node.content ?? [];
       if (first) visit(first, node);
       rest.forEach((child) => visit(child));
     } else if (isTextblock(node)) {
-      const parts = inlineText(node).split("\n").filter((part) => part.trim());
+      const parts = inlineText(node)
+        .split("\n")
+        .filter((part) => part.trim());
       parts.forEach((text, index) => {
         if (item && index === 0) {
-          lines.push({ text: withQuantity(text, item), checked: Boolean(item.attrs?.checked) });
+          lines.push({
+            text: withQuantity(text, item),
+            checked: Boolean(item.attrs?.checked),
+          });
         } else {
           lines.push({ text });
         }
@@ -60,7 +72,9 @@ export function noteLines(content: JSONContent | null): Line[] {
 function scheduleLines(content: JSONContent): string[] {
   return scheduleIn(content).lessons.map((lesson) => {
     const when = `${daysText(lesson.days)}, ${timeText(lesson.start)} to ${timeText(lesson.end)}`;
-    const extra = [lesson.room, lesson.teacher, lesson.mode].filter(Boolean).join(", ");
+    const extra = [lesson.room, lesson.teacher, lesson.mode]
+      .filter(Boolean)
+      .join(", ");
     return `${shortName(lesson)} ${lesson.subject}: ${when}${extra ? `, ${extra}` : ""}`;
   });
 }
@@ -74,7 +88,10 @@ export function countWords(content: JSONContent | null): number {
 
 export function countTasks(content: JSONContent | null) {
   const tasks = noteLines(content).filter((line) => line.checked !== undefined);
-  return { total: tasks.length, done: tasks.filter((task) => task.checked).length };
+  return {
+    total: tasks.length,
+    done: tasks.filter((task) => task.checked).length,
+  };
 }
 
 export const countPairs = (content: JSONContent | null) =>
@@ -86,10 +103,21 @@ export const TAG = /(?<=^|\s)#(?=[^\s#]*\p{L})[\p{L}\p{N}_-]+/gu;
 export function findTags(title: string, content: JSONContent | null): string[] {
   const websites = websitesIn(content);
   // The names of web pages are not written by the person, so a # in those means nothing.
-  const lines = [title, ...(websites.length ? [] : noteLines(content).map((line) => line.text))];
-  const tags = lines.flatMap((line) => line.match(TAG) ?? []).map((tag) => tag.slice(1).toLowerCase());
+  const lines = [
+    title,
+    ...(websites.length ? [] : noteLines(content).map((line) => line.text)),
+  ];
+  const tags = lines
+    .flatMap((line) => line.match(TAG) ?? [])
+    .map((tag) => tag.slice(1).toLowerCase());
   const words = wordsIn(content);
-  return [...new Set([...tags, ...websites.flatMap((website) => website.tags), ...words.flatMap((word) => word.tags)])].sort();
+  return [
+    ...new Set([
+      ...tags,
+      ...websites.flatMap((website) => website.tags),
+      ...words.flatMap((word) => word.tags),
+    ]),
+  ].sort();
 }
 
 /**
@@ -99,7 +127,10 @@ export function findTags(title: string, content: JSONContent | null): string[] {
  */
 export type TextFormat = "prompt" | "txt" | "md";
 
-export function toText(content: JSONContent | null, format: TextFormat = "prompt"): string {
+export function toText(
+  content: JSONContent | null,
+  format: TextFormat = "prompt",
+): string {
   const inline = format === "md" ? inlineMarkdown : inlineText;
   const out: string[] = [];
 
@@ -125,29 +156,56 @@ export function toText(content: JSONContent | null, format: TextFormat = "prompt
         break;
       case "website": {
         const { title, url, note, tags } = node.attrs!;
-        const link = format === "md" ? `- [${title.replace(/[\\[\]]/g, "\\$&")}](<${url}>)` : `${title}\n${url}`;
-        const about = [note, ...tags.map((tag: string) => `#${tag}`)].filter(Boolean).join(" ");
+        const link =
+          format === "md"
+            ? `- [${title.replace(/[\\[\]]/g, "\\$&")}](<${url}>)`
+            : `${title}\n${url}`;
+        const about = [note, ...tags.map((tag: string) => `#${tag}`)]
+          .filter(Boolean)
+          .join(" ");
         const between = format === "md" ? ": " : "\n";
-        out.push(link + (about && between + about), ...(format === "md" ? [] : [""]));
+        out.push(
+          link + (about && between + about),
+          ...(format === "md" ? [] : [""]),
+        );
         break;
       }
       case "word": {
         const { term, meaning, example, tags } = node.attrs!;
-        const about = [meaning, example && `"${example}"`, ...tags.map((tag: string) => `#${tag}`)].filter(Boolean).join(" ");
-        out.push(format === "md" ? `- **${term}**${about ? `: ${about}` : ""}` : `${term}${about ? `: ${about}` : ""}`);
+        const about = [
+          meaning,
+          example && `"${example}"`,
+          ...tags.map((tag: string) => `#${tag}`),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        out.push(
+          format === "md"
+            ? `- **${term}**${about ? `: ${about}` : ""}`
+            : `${term}${about ? `: ${about}` : ""}`,
+        );
         break;
       }
       case "schedule":
-        out.push(...scheduleLines({ type: "doc", content: [node] }).map((text) => (format === "md" ? `- ${text}` : text)));
+        out.push(
+          ...scheduleLines({ type: "doc", content: [node] }).map((text) =>
+            format === "md" ? `- ${text}` : text,
+          ),
+        );
         break;
       case "heading": {
-        const mark = format === "txt" ? "" : `${"#".repeat(node.attrs?.level ?? 2)} `;
+        const mark =
+          format === "txt" ? "" : `${"#".repeat(node.attrs?.level ?? 2)} `;
         out.push("", mark + inline(node));
         break;
       }
       default:
         if (isTextblock(node)) {
-          out.push(...inline(node).split("\n").map((line) => indent + line));
+          out.push(
+            ...inline(node)
+              .split("\n")
+              .map((line) => indent + line),
+          );
           // Markdown joins lines that have no empty line between them.
           if (format === "md" && !indent) out.push("");
         } else {
@@ -159,13 +217,18 @@ export function toText(content: JSONContent | null, format: TextFormat = "prompt
   const blocks = content?.content ?? [];
   blocks.forEach((block, index) => {
     if (format === "prompt" && block.type === "heading") {
-      const next = blocks.findIndex((other, i) => i > index && other.type === "heading");
+      const next = blocks.findIndex(
+        (other, i) => i > index && other.type === "heading",
+      );
       const under = blocks.slice(index + 1, next < 0 ? undefined : next);
       if (noteLines({ type: "doc", content: under }).length === 0) return;
     }
     visit(block, "");
   });
-  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 const markdownMarks: Record<string, [string, string]> = {

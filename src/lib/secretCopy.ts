@@ -8,5 +8,8 @@ export const CLEAR_AFTER_SECONDS = 30;
 export async function copySecret(text: string) {
   if (isTauri()) return invoke("copy_secret", { text });
   await copyText(text);
-  setTimeout(() => void navigator.clipboard.writeText("").catch(() => {}), CLEAR_AFTER_SECONDS * 1000);
+  setTimeout(
+    () => void navigator.clipboard.writeText("").catch(() => {}),
+    CLEAR_AFTER_SECONDS * 1000,
+  );
 }

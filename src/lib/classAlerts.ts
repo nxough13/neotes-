@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from "@tauri-apps/plugin-notification";
 import { dayKey, timeText } from "./dates";
 import type { Note } from "./db";
 import { classesToAnnounce, sessionKey, type ClassTime } from "./schedule";
@@ -33,7 +37,10 @@ export async function notify(title: string, body: string) {
     let allowed = await isPermissionGranted();
     if (!allowed) allowed = (await requestPermission()) === "granted";
     if (allowed) sendNotification({ title, body });
-  } else if ("Notification" in window && Notification.permission === "granted") {
+  } else if (
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
     new Notification(title, { body });
   }
 }
@@ -55,7 +62,10 @@ export function useClassAlerts(notes: Note[]) {
         const { title, body } = alertText(one, now);
         notify(title, body).catch(console.error);
       }
-      localStorage.setItem(SENT_KEY, JSON.stringify({ day: today, keys: [...sent] }));
+      localStorage.setItem(
+        SENT_KEY,
+        JSON.stringify({ day: today, keys: [...sent] }),
+      );
     };
     check();
     const timer = setInterval(check, CHECK_EVERY_MS);

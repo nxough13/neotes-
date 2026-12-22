@@ -38,15 +38,24 @@ export function useReminders(tasks: Task[]) {
       const now = new Date();
       // Ticked in the page: a repeating one comes back unticked on its next day.
       for (const task of latest.current) {
-        if (task.checked && task.repeat && task.day) void editTask(task, { checked: true }).catch(console.error);
+        if (task.checked && task.repeat && task.day)
+          void editTask(task, { checked: true }).catch(console.error);
       }
       const sent = loadSent();
-      const fresh = ringing(latest.current, now).filter((task) => !sent.includes(reminderKey(task)));
+      const fresh = ringing(latest.current, now).filter(
+        (task) => !sent.includes(reminderKey(task)),
+      );
       if (fresh.length === 0) return;
       // After a long time away, one notification for all the missed ones.
       const missed = fresh.filter((task) => isMissed(task, now));
       if (missed.length > 2) {
-        notify(`${missed.length} missed reminders`, missed.map((task) => task.text).slice(0, 4).join(", ")).catch(console.error);
+        notify(
+          `${missed.length} missed reminders`,
+          missed
+            .map((task) => task.text)
+            .slice(0, 4)
+            .join(", "),
+        ).catch(console.error);
       } else {
         missed.forEach((task) => {
           const { title, body } = reminderText(task, now);
@@ -59,7 +68,10 @@ export function useReminders(tasks: Task[]) {
           const { title, body } = reminderText(task, now);
           notify(title, body).catch(console.error);
         });
-      localStorage.setItem(SENT_KEY, JSON.stringify([...sent, ...fresh.map(reminderKey)].slice(-KEEP)));
+      localStorage.setItem(
+        SENT_KEY,
+        JSON.stringify([...sent, ...fresh.map(reminderKey)].slice(-KEEP)),
+      );
     };
     check();
     const timer = setInterval(check, CHECK_EVERY_MS);

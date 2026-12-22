@@ -4,7 +4,10 @@ const hasText = (node: JSONContent) => Boolean(node.content?.length);
 
 const isStruck = (node: JSONContent) =>
   hasText(node) &&
-  node.content!.every((part) => part.type !== "text" || part.marks?.some((m) => m.type === "strike"));
+  node.content!.every(
+    (part) =>
+      part.type !== "text" || part.marks?.some((m) => m.type === "strike"),
+  );
 
 const unstrike = (node: JSONContent): JSONContent => ({
   ...node,
@@ -18,7 +21,13 @@ const strike = (node: JSONContent): JSONContent => ({
   ...node,
   content: node.content?.map((part) =>
     part.type === "text"
-      ? { ...part, marks: [...(part.marks ?? []).filter((m) => m.type !== "strike"), { type: "strike" }] }
+      ? {
+          ...part,
+          marks: [
+            ...(part.marks ?? []).filter((m) => m.type !== "strike"),
+            { type: "strike" },
+          ],
+        }
       : part,
   ),
 });
@@ -41,14 +50,16 @@ export function toChecklist(content: JSONContent | null): JSONContent {
     if (node.type === "heading") blocks.push(node);
     else if (node.type === "taskList") {
       const last = blocks.at(-1);
-      if (last?.type === "taskList") last.content!.push(...(node.content ?? []));
+      if (last?.type === "taskList")
+        last.content!.push(...(node.content ?? []));
       else blocks.push({ ...node, content: [...(node.content ?? [])] });
     } else if (node.type === "paragraph" || node.type === "codeBlock") {
       if (hasText(node)) addItem({ type: "paragraph", content: node.content });
     } else node.content?.forEach(visit);
   };
   if (content) visit(content);
-  if (!blocks.some((block) => block.type === "taskList")) addItem({ type: "paragraph" });
+  if (!blocks.some((block) => block.type === "taskList"))
+    addItem({ type: "paragraph" });
   return { type: "doc", content: blocks };
 }
 
@@ -58,11 +69,19 @@ export function toPlain(content: JSONContent | null): JSONContent {
   const visitItem = (item: JSONContent) =>
     item.content?.forEach((child) => {
       if (child.type === "taskList") child.content?.forEach(visitItem);
-      else blocks.push(item.attrs?.checked && child.type === "paragraph" ? strike(child) : child);
+      else
+        blocks.push(
+          item.attrs?.checked && child.type === "paragraph"
+            ? strike(child)
+            : child,
+        );
     });
   for (const block of content?.content ?? []) {
     if (block.type === "taskList") block.content?.forEach(visitItem);
     else blocks.push(block);
   }
-  return { type: "doc", content: blocks.length > 0 ? blocks : [{ type: "paragraph" }] };
+  return {
+    type: "doc",
+    content: blocks.length > 0 ? blocks : [{ type: "paragraph" }],
+  };
 }

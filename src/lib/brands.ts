@@ -1,5 +1,11 @@
 /** Logos are from Simple Icons (simpleicons.org), which are free to use (CC0). Each is a 24 by 24 path. */
-export type Brand = { id: string; name: string; website: string; color: string; path: string | null };
+export type Brand = {
+  id: string;
+  name: string;
+  website: string;
+  color: string;
+  path: string | null;
+};
 
 /** The first six are offered as buttons. The others show up when their name is typed. */
 export const brands: Brand[] = [
@@ -120,4 +126,6 @@ export const brands: Brand[] = [
 export const quickBrands = brands.slice(0, 6);
 
 export const brandNamed = (name: string) =>
-  brands.find((brand) => brand.name.toLowerCase() === name.trim().toLowerCase());
+  brands.find(
+    (brand) => brand.name.toLowerCase() === name.trim().toLowerCase(),
+  );

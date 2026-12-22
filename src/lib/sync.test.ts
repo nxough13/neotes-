@@ -17,13 +17,19 @@ class Server implements Remote {
   }
   async changesAfter(rev: number) {
     return structuredClone(
-      [...this.rows.values()].filter((row) => row.rev > rev).sort((a, b) => a.rev - b.rev),
+      [...this.rows.values()]
+        .filter((row) => row.rev > rev)
+        .sort((a, b) => a.rev - b.rev),
     ).slice(0, 2);
   }
   async save(id: string, data: Note | null, baseRev: number) {
     const row = this.rows.get(id);
     if ((row?.rev ?? 0) !== baseRev) {
-      return { saved: false, rev: row?.rev ?? 0, data: structuredClone(row?.data ?? null) };
+      return {
+        saved: false,
+        rev: row?.rev ?? 0,
+        data: structuredClone(row?.data ?? null),
+      };
     }
     const rev = this.rev + 1;
     this.rows.set(id, { id, rev, data: structuredClone(data) });
@@ -71,15 +77,20 @@ beforeEach(() => {
 test("notes reach the other device, and nothing is sent twice", async () => {
   const { laptop, phone } = await sharedNote();
   await on(laptop, async () => {
-    for (const title of ["a", "b", "c"]) await createNote("todo", { title }).then(async (id) => {
-      await tick();
-      await updateNote(id, { pinned: true });
-    });
+    for (const title of ["a", "b", "c"])
+      await createNote("todo", { title }).then(async (id) => {
+        await tick();
+        await updateNote(id, { pinned: true });
+      });
     await createNote("note"); // Opened and never used, so it stays here.
     await syncNow();
   });
   await on(phone, syncNow);
-  expect(notesOn(phone).map((note) => note.title).sort()).toEqual(["Plan", "a", "b", "c"]);
+  expect(
+    notesOn(phone)
+      .map((note) => note.title)
+      .sort(),
+  ).toEqual(["Plan", "a", "b", "c"]);
   const { rev } = server;
   await on(phone, syncNow);
   await on(laptop, syncNow);
@@ -97,7 +108,12 @@ test("changes to different parts of a note are combined", async () => {
   await on(phone, syncNow);
   for (const device of [laptop, phone]) {
     expect(notesOn(device)).toMatchObject([
-      { title: "Plan #trip", pinned: true, content: text("laptop"), tags: ["trip"] },
+      {
+        title: "Plan #trip",
+        pinned: true,
+        content: text("laptop"),
+        tags: ["trip"],
+      },
     ]);
   }
 });
@@ -114,7 +130,9 @@ test("the same text changed on two devices keeps both versions, on both devices"
   await on(laptop, syncNow);
   for (const device of [laptop, phone]) {
     expect(notesOn(device)).toHaveLength(2);
-    expect(notesOn(device).find((note) => note.id === id)?.content).toEqual(text("laptop"));
+    expect(notesOn(device).find((note) => note.id === id)?.content).toEqual(
+      text("laptop"),
+    );
     expect(notesOn(device).find((note) => note.id !== id)).toMatchObject({
       conflictOf: id,
       content: text("phone"),
@@ -160,7 +178,9 @@ test("writing in a note brings it back from the other device's Trash", async () 
   });
   await on(phone, syncNow);
   await on(laptop, syncNow);
-  expect(notesOn(laptop)).toMatchObject([{ deletedAt: null, content: text("more") }]);
+  expect(notesOn(laptop)).toMatchObject([
+    { deletedAt: null, content: text("more") },
+  ]);
 });
 
 test("another account gets the notes on this device, not the other account's revs", async () => {

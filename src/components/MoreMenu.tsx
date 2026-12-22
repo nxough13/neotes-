@@ -1,8 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { AlignLeft, Bell, Check, Ellipsis, FileText, History, ListChecks, type LucideIcon } from "lucide-react";
+import {
+  AlignLeft,
+  Archive,
+  ArchiveRestore,
+  Bell,
+  Check,
+  Ellipsis,
+  FileText,
+  History,
+  ListChecks,
+  type LucideIcon,
+} from "lucide-react";
 import { updateNote, type Note } from "../lib/db";
 import { setMuted, useMuted } from "../lib/unopened";
-import { colorOf, noteColors, noteTypes, type NoteColor } from "../lib/noteTypes";
+import {
+  colorOf,
+  noteColors,
+  noteTypes,
+  type NoteColor,
+} from "../lib/noteTypes";
 import { IconButton } from "./IconButton";
 
 type Props = {
@@ -20,7 +36,11 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
-      if (event.target instanceof Element && !root.current?.contains(event.target)) setOpen(false);
+      if (
+        event.target instanceof Element &&
+        !root.current?.contains(event.target)
+      )
+        setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -53,10 +73,19 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
 
   return (
     <div ref={root} className="relative">
-      <IconButton icon={Ellipsis} label="More" pressed={open} onClick={() => setOpen(!open)} />
+      <IconButton
+        icon={Ellipsis}
+        label="More"
+        pressed={open}
+        onClick={() => setOpen(!open)}
+      />
       {open && (
         <div className="absolute top-11 right-0 z-10 max-h-[calc(100vh-7rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-tile border-2 border-ink bg-surface p-2 shadow-button">
-          <div role="group" aria-label="Color" className="grid grid-cols-4 gap-1.5 p-1 pb-2">
+          <div
+            role="group"
+            aria-label="Color"
+            className="grid grid-cols-4 gap-1.5 p-1 pb-2"
+          >
             {(Object.keys(noteColors) as NoteColor[]).map((color) => (
               <button
                 key={color}
@@ -71,19 +100,41 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
                 }}
                 className={`grid h-9 place-items-center rounded-chip border-2 border-ink text-on-type ${noteColors[color]}`}
               >
-                {noteColors[color] === current && <Check size={16} strokeWidth={3} aria-hidden />}
+                {noteColors[color] === current && (
+                  <Check size={16} strokeWidth={3} aria-hidden />
+                )}
               </button>
             ))}
           </div>
           <ul className="border-t-2 border-rule pt-1">
-            {note.type === "todo" && onConvert && item(AlignLeft, "Turn into plain note", onConvert)}
+            {note.type === "todo" &&
+              onConvert &&
+              item(AlignLeft, "Turn into plain note", onConvert)}
             {(note.type === "note" || note.type === "blank") &&
               onConvert &&
               item(ListChecks, "Turn into checklist", onConvert)}
             {item(History, "Neote history", onHistory)}
-            {muted && item(Bell, "Remind me when not opened", () => void setMuted([note.id], false))}
-            {onExport && item(FileText, "Export as text (.txt)", () => onExport("txt"))}
-            {onExport && item(FileText, "Export as Markdown (.md)", () => onExport("md"))}
+            {note.archivedAt
+              ? item(
+                  ArchiveRestore,
+                  "Unarchive",
+                  () => void updateNote(note.id, { archivedAt: null }),
+                )
+              : item(
+                  Archive,
+                  "Archive",
+                  () => void updateNote(note.id, { archivedAt: Date.now() }),
+                )}
+            {muted &&
+              item(
+                Bell,
+                "Remind me when not opened",
+                () => void setMuted([note.id], false),
+              )}
+            {onExport &&
+              item(FileText, "Export as text (.txt)", () => onExport("txt"))}
+            {onExport &&
+              item(FileText, "Export as Markdown (.md)", () => onExport("md"))}
           </ul>
         </div>
       )}

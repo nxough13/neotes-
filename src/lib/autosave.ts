@@ -64,7 +64,8 @@ export function saveOnLeave() {
   document.addEventListener("visibilitychange", saveNow);
   window.addEventListener("pagehide", () => {
     // The database is too slow for a page that is closing, so leave a copy for the next start.
-    if (pending.size > 0) localStorage.setItem(RESCUE_KEY, JSON.stringify([...pending]));
+    if (pending.size > 0)
+      localStorage.setItem(RESCUE_KEY, JSON.stringify([...pending]));
     void saveNow();
   });
 }

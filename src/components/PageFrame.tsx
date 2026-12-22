@@ -2,14 +2,24 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pin, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { saveNow, useSaveStatus } from "../lib/autosave";
-import { db, snapshot, updateNote, type Note, type NoteVersion } from "../lib/db";
+import {
+  db,
+  snapshot,
+  updateNote,
+  type Note,
+  type NoteVersion,
+} from "../lib/db";
 import { exportNote } from "../lib/exportNote";
 import { noteTypes } from "../lib/noteTypes";
 import { HistorySheet } from "./HistorySheet";
 import { IconButton } from "./IconButton";
 import { MoreMenu } from "./MoreMenu";
 
-const statusText = { saved: "Saved", saving: "Saving", error: "Not saved, will try again" };
+const statusText = {
+  saved: "Saved",
+  saving: "Saving",
+  error: "Not saved, will try again",
+};
 
 /** What every kind of page gets from the app. */
 export type PageProps = {
@@ -68,7 +78,10 @@ export function PageFrame({
   const exportAs = async (extension: "txt" | "md") => {
     try {
       await saveNow();
-      const saved = await exportNote((await db.notes.get(note.id)) ?? note, extension);
+      const saved = await exportNote(
+        (await db.notes.get(note.id)) ?? note,
+        extension,
+      );
       if (saved) setMessage("Exported");
     } catch (error) {
       console.error(error);
@@ -101,7 +114,10 @@ export function PageFrame({
       >
         <div className="shrink-0 px-4 pt-3">
           <div className="flex items-center gap-2 pb-3">
-            <p role="status" className="mr-auto flex items-center gap-1.5 text-xs font-medium uppercase">
+            <p
+              role="status"
+              className="mr-auto flex items-center gap-1.5 text-xs font-medium uppercase"
+            >
               {noteTypes[note.type].label}
               <span
                 aria-hidden
@@ -116,18 +132,43 @@ export function PageFrame({
               pressed={note.pinned}
               onClick={() => void updateNote(note.id, { pinned: !note.pinned })}
             />
-            <IconButton icon={Trash2} label="Move to Trash" onClick={() => onDelete(note)} />
+            <IconButton
+              icon={Trash2}
+              label="Move to Trash"
+              onClick={() => onDelete(note)}
+            />
             <MoreMenu
               note={note}
               onConvert={onConvert}
               onHistory={() => void saveNow().then(() => setShowHistory(true))}
               // A file would hold the passwords for anyone to read.
-              onExport={note.type === "password" ? undefined : (extension) => void exportAs(extension)}
+              onExport={
+                note.type === "password"
+                  ? undefined
+                  : (extension) => void exportAs(extension)
+              }
             />
           </div>
+          {note.archivedAt && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-button border-2 border-ink bg-paper p-2.5 text-sm">
+              <span className="mr-auto">
+                Archived. It stays off the home screen, and its reminders,
+                classes and exams rest.
+              </span>
+              <button
+                type="button"
+                onClick={() => void updateNote(note.id, { archivedAt: null })}
+                className="rounded-button border-2 border-ink bg-surface px-2.5 py-1 font-bold"
+              >
+                Unarchive
+              </button>
+            </div>
+          )}
           {rival && (
             <div className="mb-3 rounded-button border-2 border-ink bg-orange p-2.5 text-sm text-on-type">
-              <p className="mb-2">This neote was changed on two devices at the same time.</p>
+              <p className="mb-2">
+                This neote was changed on two devices at the same time.
+              </p>
               <div className="flex flex-wrap gap-2">
                 {(
                   [
@@ -150,7 +191,9 @@ export function PageFrame({
           )}
           {tools}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule">
+          {children}
+        </div>
       </motion.div>
 
       <AnimatePresence>

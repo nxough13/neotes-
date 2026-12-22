@@ -23,7 +23,9 @@ export function useOpenNotes(notes: Note[]) {
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(open)), [open]);
 
   // Notes in the Trash, or gone, have no tab.
-  const tabs = open.tabs.flatMap((id) => notes.find((n) => n.id === id && !n.deletedAt) ?? []);
+  const tabs = open.tabs.flatMap(
+    (id) => notes.find((n) => n.id === id && !n.deletedAt) ?? [],
+  );
   const active = tabs.find((note) => note.id === open.active) ?? null;
 
   const leave = async (id: string | null) => {
@@ -37,7 +39,10 @@ export function useOpenNotes(notes: Note[]) {
     openNote(id: string) {
       if (id === open.active) return;
       void leave(open.active);
-      setOpen(({ tabs }) => ({ tabs: tabs.includes(id) ? tabs : [...tabs, id], active: id }));
+      setOpen(({ tabs }) => ({
+        tabs: tabs.includes(id) ? tabs : [...tabs, id],
+        active: id,
+      }));
     },
     goHome() {
       void leave(open.active);
@@ -47,7 +52,8 @@ export function useOpenNotes(notes: Note[]) {
       void leave(id);
       setOpen(({ tabs, active }) => {
         const left = tabs.filter((tab) => tab !== id);
-        const neighbour = left[Math.min(tabs.indexOf(id), left.length - 1)] ?? null;
+        const neighbour =
+          left[Math.min(tabs.indexOf(id), left.length - 1)] ?? null;
         return { tabs: left, active: active === id ? neighbour : active };
       });
     },

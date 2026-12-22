@@ -128,3 +128,11 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 
 ## Known risk
 Free Tagalog dictionary sources are limited. Built with Wiktionary for now (online only); a bundled offline Tagalog-English word list and AI explanations in v3 remain fallbacks.
+
+## 1.8.0 (2026-12-22)
+
+- Quick capture goes to one "Quick capture" neote (as list points, or to-dos in a to-do list), with an "Add to" picker; ?word can pick which Words list.
+- Password tiles show the real count; synced ones show "Locked" until opened on that device (the count is never uploaded readable).
+- Neotes with the same title show a small number (1, 2, 3 by creation order) on their tiles.
+- Trash button next to "+": drag a neote onto it (long press on phones); tap to open the Trash. Delete forever and Empty Trash, also removed online.
+- Archive and unarchive from the ••• menu, with an Archived list. Archived neotes stay searchable; their reminders, classes and exam dates rest until unarchived.

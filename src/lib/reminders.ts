@@ -1,5 +1,13 @@
 import * as chrono from "chrono-node";
-import { addDays, addMonths, clockText, dayKey, parseDay, parseDue, toDue } from "./dates";
+import {
+  addDays,
+  addMonths,
+  clockText,
+  dayKey,
+  parseDay,
+  parseDue,
+  toDue,
+} from "./dates";
 import { taskKey, type Task } from "./planner";
 
 /** How a to-do comes back after it is done. */
@@ -42,17 +50,23 @@ export function fireTime(task: Task): Date | null {
   return at(task.day, task.start - task.remind);
 }
 
-export const reminderKey = (task: Task) => `${taskKey(task)}@${task.day}T${task.start}|${task.snooze ?? ""}`;
+export const reminderKey = (task: Task) =>
+  `${taskKey(task)}@${task.day}T${task.start}|${task.snooze ?? ""}`;
 
 /** Reminders that have gone off and are not done yet, oldest first. Missed ones included. */
 export function ringing(tasks: Task[], now: Date): Task[] {
   return tasks
-    .filter((task) => !task.checked && (fireTime(task)?.getTime() ?? Infinity) <= now.getTime())
+    .filter(
+      (task) =>
+        !task.checked &&
+        (fireTime(task)?.getTime() ?? Infinity) <= now.getTime(),
+    )
     .sort((a, b) => fireTime(a)!.getTime() - fireTime(b)!.getTime());
 }
 
 /** A reminder is missed when it went off while Neotes was closed: more than 5 minutes ago. */
-export const isMissed = (task: Task, now: Date) => now.getTime() - (fireTime(task)?.getTime() ?? 0) > 5 * 60_000;
+export const isMissed = (task: Task, now: Date) =>
+  now.getTime() - (fireTime(task)?.getTime() ?? 0) > 5 * 60_000;
 
 /** The day after `day` that the repeat lands on. */
 export function nextDay(day: string, repeat: Repeat): string {
@@ -86,7 +100,15 @@ export function nextDue(due: string, repeat: Repeat, today: string): string {
 
 export type Parsed = { due: string; repeat: Repeat | null; text: string };
 
-const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const weekdays = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
 
 /**
  * Plain words to a time: "tomorrow 6pm", "fri 9am", "dec 28", "in 2 hours",
@@ -111,7 +133,10 @@ export function parseWhen(input: string, now: Date): Parsed | null {
       repeat = "monthly";
       const date = Number.parseInt(what, 10);
       if (date < 1 || date > 31) return null;
-      const month = now.getDate() > date ? addMonths(dayKey(now).slice(0, 7) + "-01", 1) : dayKey(now);
+      const month =
+        now.getDate() > date
+          ? addMonths(dayKey(now).slice(0, 7) + "-01", 1)
+          : dayKey(now);
       words = `${month.slice(0, 8)}${String(date).padStart(2, "0")} ${words}`;
     } else return null;
   }
@@ -125,19 +150,30 @@ export function parseWhen(input: string, now: Date): Parsed | null {
   const hasTime = found.start.isCertain("hour");
   // A time alone that has passed today means tomorrow.
   let day = dayKey(date);
-  if (hasTime && !found.start.isCertain("day") && !found.start.isCertain("weekday") && date < now && !repeat) {
+  if (
+    hasTime &&
+    !found.start.isCertain("day") &&
+    !found.start.isCertain("weekday") &&
+    date < now &&
+    !repeat
+  ) {
     day = addDays(day, 1);
   }
   if (repeat === "weekdays") {
     while ([0, 6].includes(parseDay(day).getDay())) day = addDays(day, 1);
   }
-  return { due: toDue(day, hasTime ? minuteOf(date) : null), repeat, text: found.text };
+  return {
+    due: toDue(day, hasTime ? minuteOf(date) : null),
+    repeat,
+    text: found.text,
+  };
 }
 
 /** "6:00 PM" style clock for the snooze button labels. */
 export const snoozeOptions = (now: Date): [label: string, until: string][] => {
   const today = dayKey(now);
-  const plus = (minutes: number) => localStamp(new Date(now.getTime() + minutes * 60_000));
+  const plus = (minutes: number) =>
+    localStamp(new Date(now.getTime() + minutes * 60_000));
   return [
     ["10 min", plus(10)],
     ["1 hour", plus(60)],

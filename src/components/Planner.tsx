@@ -14,7 +14,7 @@ import {
   weekOf,
 } from "../lib/dates";
 import { colorOf, noteColors } from "../lib/noteTypes";
-import type { Note } from "../lib/db";
+import { isLive, type Note } from "../lib/db";
 import { addTask, byTime, editTask, taskKey, type Task } from "../lib/planner";
 import { classesOn, type ClassTime } from "../lib/schedule";
 import { DayHours } from "./DayHours";
@@ -52,7 +52,7 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
     () => localStorage.getItem(CLASSES_KEY) !== "off",
   );
   const hasSchedules = notes.some(
-    (note) => note.type === "schedule" && !note.deletedAt,
+    (note) => note.type === "schedule" && isLive(note),
   );
   const classes = (day: string) => (showClasses ? classesOn(notes, day) : []);
   const toggleClasses = () => {
@@ -85,7 +85,7 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
   const exams = (day: string) =>
     notes.filter(
       (note) =>
-        note.type === "reviewer" && !note.deletedAt && note.examDate === day,
+        note.type === "reviewer" && isLive(note) && note.examDate === day,
     );
   const examRow = (note: Note) => (
     <ExamRow

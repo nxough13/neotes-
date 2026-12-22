@@ -18,7 +18,10 @@ const checklist: JSONContent = {
   type: "taskList",
   content: [{ type: "taskItem", attrs: { checked: false }, content: [line] }],
 };
-const page = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
+const page = (...content: JSONContent[]): JSONContent => ({
+  type: "doc",
+  content,
+});
 const sections = (body: JSONContent, ...names: string[]) =>
   page(...names.flatMap((name) => [heading(name), body]));
 
@@ -31,9 +34,16 @@ export const sectionHints: Record<string, string> = {
 };
 
 /** A type with one template skips the picker. */
-export const templates: Record<Exclude<NoteType, "word" | "password">, Template[]> = {
+export const templates: Record<
+  Exclude<NoteType, "word" | "password">,
+  Template[]
+> = {
   note: [
-    { name: "Empty note", description: "Just a title and a page", content: null },
+    {
+      name: "Empty note",
+      description: "Just a title and a page",
+      content: null,
+    },
     {
       name: "Class notes",
       description: "Key points, details and questions",
@@ -46,7 +56,11 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
     },
   ],
   todo: [
-    { name: "Plain checklist", description: "One list of things to do", content: page(checklist) },
+    {
+      name: "Plain checklist",
+      description: "One list of things to do",
+      content: page(checklist),
+    },
     {
       name: "Day plan",
       description: "Morning, afternoon and evening",
@@ -54,16 +68,31 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
     },
   ],
   grocery: [
-    { name: "Simple list", description: "Items with quantities", title: "Groceries", content: page(checklist) },
+    {
+      name: "Simple list",
+      description: "Items with quantities",
+      title: "Groceries",
+      content: page(checklist),
+    },
     {
       name: "By store section",
       description: "Items grouped by aisle",
       title: "Groceries",
-      content: sections(checklist, "Fruits and vegetables", "Meat and fish", "Pantry", "Household"),
+      content: sections(
+        checklist,
+        "Fruits and vegetables",
+        "Meat and fish",
+        "Pantry",
+        "Household",
+      ),
     },
   ],
   prompt: [
-    { name: "Free draft", description: "An empty page for your prompt", content: null },
+    {
+      name: "Free draft",
+      description: "An empty page for your prompt",
+      content: null,
+    },
     {
       name: "Structured prompt",
       description: "Role, task, context and format",
@@ -71,7 +100,11 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
     },
   ],
   reviewer: [
-    { name: "Terms and answers", description: "Write freely, then highlight words and meanings", content: null },
+    {
+      name: "Terms and answers",
+      description: "Write freely, then highlight words and meanings",
+      content: null,
+    },
     {
       name: "By topic",
       description: "Terms grouped under topics",
@@ -79,8 +112,20 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
     },
   ],
   website: [
-    { name: "Saved links", description: "Links with a short note", title: "Saved links", content: null },
+    {
+      name: "Saved links",
+      description: "Links with a short note",
+      title: "Saved links",
+      content: null,
+    },
   ],
-  schedule: [{ name: "Class schedule", description: "Classes every week", title: "1st Sem classes", content: null }],
+  schedule: [
+    {
+      name: "Class schedule",
+      description: "Classes every week",
+      title: "1st Sem classes",
+      content: null,
+    },
+  ],
   blank: [{ name: "Blank", description: "An empty page", content: null }],
 };
