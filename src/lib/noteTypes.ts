@@ -8,6 +8,7 @@ export const noteTypes = {
   prompt: { label: "Prompt", hint: "Drafts for AI chats", color: "bg-prompt" },
   password: { label: "Passwords", hint: "Accounts behind a PIN", color: "bg-password" },
   website: { label: "Websites", hint: "Links worth keeping", color: "bg-website" },
+  schedule: { label: "Schedule", hint: "Classes or shifts every week", color: "bg-schedule" },
   blank: { label: "Blank", hint: "An empty page", color: "bg-blank" },
 } as const;
 

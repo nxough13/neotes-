@@ -19,6 +19,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - Naming: notes are called "neotes" in the app.
 - Passwords: one neote holds many accounts. Storage per neote: this device only, synced with PIN encryption (default), or send to phone once.
 - New Websites type for saved links.
+- New Schedule type for class schedules (2026-12-22): classes repeat every week, start/end dates optional, one "notify 30 min before each class" checkbox per schedule.
 
 ## Version 1: a better Notepad on the laptop
 **Window**
@@ -33,7 +34,7 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 **Notes**
 - [x] Home tile grid with a one-row filter carousel (scrolls sideways, never wraps)
 - [x] "+" flow: pick a type, then a template
-- [x] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Passwords, Websites, Blank (Word lookup in v2)
+- [x] Types: Notes, To-do, Grocery, Prompt draft, Reviewer, Passwords, Websites, Schedule, Blank (Word lookup in v2)
 - [x] Call notes "neotes" everywhere in the app
 - [x] Built-in templates per type
 - [x] Notebook page with section tabs for open notes
@@ -59,6 +60,17 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Paste a link, title and site icon fill in automatically
 - [x] Short description, #tags, grouped by tag
 - [x] Read later checkbox and filter
+
+**Schedule**
+- [x] "+" > Schedule templates: Class schedule, Work shifts, Blank schedule
+- [x] Name, optional start and end dates (no end date = repeats until deleted)
+- [x] Add class: subject, days, start/end, room, teacher, note (Online / Face to face / custom), color
+- [x] Add from the Add class button or by tapping an empty slot
+- [x] Overlap warning
+- [x] Week timetable view and Day view (next-class countdown, class cards)
+- [x] Cancel or move one class for one day only
+- [x] Link a class to its neotes (e.g. a Reviewer)
+- [x] "Be notified for each class" checkbox: on = laptop notification 30 min before every class, off = no class notifications (phone notifications come in v2)
 
 **"Not opened in a while" alert**
 - [x] On open, pop-up listing neotes not opened for 15+ days (days changeable in settings)
@@ -93,8 +105,10 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] Android PWA install, phone layout, phone notifications
 - [ ] Passwords: Synced + PIN (encrypted on the device before upload) and Send to phone (deleted from the cloud once the phone saves it)
 - [x] Planner: Day view (row of days on top, hour rows with full colored blocks, No time yet tray, drag to schedule), Week view, Month view (calendar grid with dots + day list)
-- [x] Today strip on home (mini timeline of today)
+- [x] Classes from Schedule neotes shown in the Planner as dashed blocks behind to-dos, with a switch to hide them
+- [x] Today strip on home (mini timeline of today, and the next class)
 - [ ] Reminders: natural language ("tomorrow 6pm"), picker, repeats, snooze, Today view, missed reminders
+- [ ] Schedule from a photo of a class list (AI, free tier)
 - [ ] Word lookup note: English + Tagalog meanings, translation, "Did you mean", Ctrl+D lookup anywhere
 - [ ] Word list with tags, sort, learned flag
 - [ ] Flashcards and quizzes for words and Reviewer notes, exam countdown

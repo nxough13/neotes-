@@ -13,7 +13,7 @@ Home is a grid of colored tiles, one per note. Open a tile and it grows into a n
 
 ### 1. Home (tile grid)
 - Header: `neotes.` wordmark (coral dot), Search, Widget/Floating, Expand and Hide buttons.
-- **Filter carousel:** one row of chips (All, To-do, Words, Reviewer, Prompts, Passwords, Websites, Pinned, Trash) that scrolls sideways, with a left arrow, a round right arrow and a fade on the right edge. It never wraps to a second row.
+- **Filter carousel:** one row of chips (All, To-do, Words, Reviewer, Prompts, Passwords, Websites, Schedules, Pinned, Trash) that scrolls sideways, with a left arrow, a round right arrow and a fade on the right edge. It never wraps to a second row.
 - **Today strip:** a card under the filters with a mini timeline for today (8a, 11a, 2p, 5p ticks), colored blocks for timed to-dos, a coral "now" line and "3 left". It stays at the top while the window is pinned, and tapping it opens the Planner.
 - Two-column tile grid. Each tile shows its type label, title, and a 2 to 3 line preview (checklist items, word meaning, account logos, link count).
 - Big coral "+" button, bottom right.
@@ -68,6 +68,17 @@ Home is a grid of colored tiles, one per note. Open a tile and it grows into a n
 - Add bar: "Paste a link, add a short note". The page title and site icon fill in automatically.
 - Links grouped by tag (#tools, #games, #coding), each row showing the site icon, title or domain, a one-line description, and a **Read later** checkbox on the right.
 
+### 10. Schedule neote (class schedules)
+Approved 2026-12-22 ([combined flow mockup](https://claude.ai/artifact/NY6H1YZxuswQVQyUqFDNxK#artboard-SchedFlow)). Classes repeat the same way every week.
+1. **"+" > Schedule:** pick a template (Class schedule, Work shifts, Blank schedule), name it ("1st Sem classes"), and optionally set **Starts** and **Ends** dates. With no end date it repeats every week until the schedule is deleted. Two checkboxes: **Be notified for each class (30 min before)** and **Show classes in Planner and Today strip**, both on by default and editable later in the schedule's settings.
+2. **Empty timetable:** week grid (Mon to Sat, 7 AM to 4 PM by default) with a coral **Add class** button. Tapping an empty slot also adds a class with that day and time filled in (shown as a dashed orange "+" box).
+3. **Add class form:** Subject, Days (chips, repeats weekly), Start and End time, Room, Teacher, Note (Face to face / Online / Custom), Color (6 swatches). If it overlaps another class, a coral warning box says which class and when, with "Save anyway or change the time".
+4. **Week timetable:** colored blocks per class with short codes (BIO, MATH) and start time, today's column highlighted yellow, a coral "now" line, and a color legend at the bottom. A Week / Day switch sits in the top bar.
+5. **Day view:** the row of days on top, a "Next: Purposive Comm in 25 min" card, then today's classes as colored cards (time, subject, room, teacher, Online / Face to face pill, linked neotes such as a Reviewer). Today-only changes show as a yellow strip on the card ("Today only: moved to Rm 210"). Tapping a class offers Cancel this day, Move this day (time and room, that day only), Edit every week and its linked neotes.
+6. **In the Planner and Today strip:** classes appear as lighter, striped, dashed-border blocks behind the solid to-do blocks (tapping there still adds a to-do), with a **Classes** switch to hide them. In the Week and Day lists classes sit between to-dos by time. The Today strip shows "Next class 9:00".
+
+Schedule type color: orange #FFB86B (tile, tab, chip). Each class keeps its own color.
+
 ## Colors
 
 | Role | Light theme | Dark theme |
@@ -90,6 +101,7 @@ Note type colors (same everywhere: tile, tab, chip):
 | Notes | Lilac #C9B6FF |
 | Passwords | Grey-beige #E8E4DA |
 | Websites | Cyan #7FD6E6 |
+| Schedule | Orange #FFB86B |
 | Blank | White #FFFFFF |
 
 In dark theme the type colors stay the same on tiles and tabs (with dark text on them), so the app still feels bright.

@@ -1,17 +1,18 @@
 import { CalendarDays } from "lucide-react";
-import { dayKey, dayText, timeText } from "../lib/dates";
-import { colorOf } from "../lib/noteTypes";
+import { dayKey, dayText, timeText, weekdayText } from "../lib/dates";
+import { colorOf, noteColors } from "../lib/noteTypes";
 import { byTime, layOut, taskKey, type Task } from "../lib/planner";
+import type { ClassTime } from "../lib/schedule";
 
 /** How much of the strip a block needs to be readable, in percent. */
 const MIN_WIDTH = 24;
 const MAX_ROWS = 2;
 const ROW_PX = 26;
 
-type Props = { tasks: Task[]; now: Date; onOpen: () => void };
+type Props = { tasks: Task[]; next: ClassTime | null; now: Date; onOpen: () => void };
 
 /** Today at a glance. Opens the planner. */
-export function TodayStrip({ tasks, now, onOpen }: Props) {
+export function TodayStrip({ tasks, next, now, onOpen }: Props) {
   const today = dayKey(now);
   const mine = tasks.filter((task) => task.day === today).sort(byTime);
   const timed = mine.filter((task) => task.start !== null);
@@ -75,6 +76,15 @@ export function TodayStrip({ tasks, now, onOpen }: Props) {
         </span>
       )}
       {timed.length > 0 && unseen > 0 && <span className="block pt-0.5 text-xs">and {unseen} more</span>}
+      {next && (
+        <span className="mt-1 flex items-center gap-1.5 text-xs">
+          <span aria-hidden className={`class-block size-3 shrink-0 rounded-[3px] border border-dashed border-ink ${noteColors[next.lesson.color]}`} />
+          <span className="truncate">
+            <b>Next class {next.day === today ? "" : `${weekdayText(next.day)} `}{timeText(next.start)}</b> · {next.lesson.subject}
+            {next.room && ` · ${next.room}`}
+          </span>
+        </span>
+      )}
     </button>
   );
 }

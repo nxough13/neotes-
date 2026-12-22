@@ -1,4 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
+import { daysText, scheduleIn, shortName } from "./schedule";
+import { timeText } from "./dates";
 import { websitesIn } from "./websites";
 
 /** One line of a note. `checked` is only set on checklist items. */
@@ -23,6 +25,8 @@ export function noteLines(content: JSONContent | null): Line[] {
     if (node.type === "website") {
       const { title, note } = node.attrs!;
       lines.push({ text: note ? `${title}: ${note}` : title });
+    } else if (node.type === "schedule") {
+      lines.push(...scheduleLines({ type: "doc", content: [node] }).map((text) => ({ text })));
     } else if (node.type === "vault") {
       const { count } = node.attrs!;
       lines.push({ text: `${count} account${count === 1 ? "" : "s"}` });
@@ -46,6 +50,15 @@ export function noteLines(content: JSONContent | null): Line[] {
   };
   if (content) visit(content);
   return lines;
+}
+
+/** "BIOL Biology 101: Mon, Wed, 8:00 AM to 9:30 AM, Rm 204", one line for each class. */
+function scheduleLines(content: JSONContent): string[] {
+  return scheduleIn(content).lessons.map((lesson) => {
+    const when = `${daysText(lesson.days)}, ${timeText(lesson.start)} to ${timeText(lesson.end)}`;
+    const extra = [lesson.room, lesson.teacher, lesson.mode].filter(Boolean).join(", ");
+    return `${shortName(lesson)} ${lesson.subject}: ${when}${extra ? `, ${extra}` : ""}`;
+  });
 }
 
 export function countWords(content: JSONContent | null): number {
@@ -113,6 +126,9 @@ export function toText(content: JSONContent | null, format: TextFormat = "prompt
         out.push(link + (about && between + about), ...(format === "md" ? [] : [""]));
         break;
       }
+      case "schedule":
+        out.push(...scheduleLines({ type: "doc", content: [node] }).map((text) => (format === "md" ? `- ${text}` : text)));
+        break;
       case "heading": {
         const mark = format === "txt" ? "" : `${"#".repeat(node.attrs?.level ?? 2)} `;
         out.push("", mark + inline(node));

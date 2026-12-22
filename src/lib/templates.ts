@@ -81,5 +81,6 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
   website: [
     { name: "Saved links", description: "Links with a short note", title: "Saved links", content: null },
   ],
+  schedule: [{ name: "Class schedule", description: "Classes every week", title: "1st Sem classes", content: null }],
   blank: [{ name: "Blank", description: "An empty page", content: null }],
 };

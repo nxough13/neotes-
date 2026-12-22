@@ -13,6 +13,7 @@ import { SearchSheet } from "./components/SearchSheet";
 import { syncStatusText } from "./components/SyncSettings";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
+import { SchedulePage } from "./components/SchedulePage";
 import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { useCloud } from "./lib/cloud";
@@ -27,6 +28,8 @@ import { useNow } from "./lib/useNow";
 import { useStable } from "./lib/useStable";
 import { vaultAttrs } from "./lib/vault";
 import { websitesIn } from "./lib/websites";
+import { scheduleIn } from "./lib/schedule";
+import { useClassAlerts } from "./lib/classAlerts";
 
 const UNDO_MS = 10_000;
 
@@ -39,6 +42,10 @@ function summary({ type, content }: Note): string {
   }
   if (type === "password") return plural(vaultAttrs(content).count, "account");
   if (type === "website") return plural(websitesIn(content).length, "link");
+  if (type === "schedule") {
+    const count = scheduleIn(content).lessons.length;
+    return `${count} ${count === 1 ? "class" : "classes"}`;
+  }
   if (type === "reviewer") return plural(countPairs(content), "term");
   if (type === "prompt") {
     const { length } = toText(content);
@@ -71,6 +78,7 @@ function Neotes({ notes }: { notes: Note[] }) {
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
   const now = useNow();
+  useClassAlerts(notes);
   const tasks = useMemo(() => findTasks(notes), [notes]);
   const openNote = (id: string) => {
     setPlanning(false);
@@ -99,7 +107,14 @@ function Neotes({ notes }: { notes: Note[] }) {
     return () => clearTimeout(timer);
   }, [trashed]);
 
-  const Page = active?.type === "password" ? PasswordsPage : active?.type === "website" ? WebsitesPage : NotePage;
+  const Page =
+    active?.type === "password"
+      ? PasswordsPage
+      : active?.type === "website"
+        ? WebsitesPage
+        : active?.type === "schedule"
+          ? SchedulePage
+          : NotePage;
 
   // Tabs slide the way you move along them, like turning a page.
   const position = tabs.findIndex((note) => note.id === active?.id);
@@ -237,7 +252,7 @@ function Neotes({ notes }: { notes: Note[] }) {
             )}
             {planning ? (
               <section aria-label="Planner" className="min-w-0 flex-1">
-                <Planner tasks={tasks} now={now} onOpenNote={openNote} />
+                <Planner tasks={tasks} notes={notes} now={now} onOpenNote={openNote} />
               </section>
             ) : active ? (
               <section aria-label="Open neote" className="flex min-w-0 flex-1 flex-col">

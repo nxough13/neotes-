@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { addDays, addMonths, dayKey, dayText, monthOf, monthText, timeText, toDue, weekdayText, weekOf } from "../lib/dates";
-import { colorOf } from "../lib/noteTypes";
+import { colorOf, noteColors } from "../lib/noteTypes";
+import type { Note } from "../lib/db";
 import { addTask, byTime, editTask, taskKey, type Task } from "../lib/planner";
+import { classesOn, type ClassTime } from "../lib/schedule";
 import { DayHours } from "./DayHours";
 import { PlanSheet } from "./PlanSheet";
 import { TickBox } from "./TickBox";
@@ -17,15 +19,35 @@ function savedView(): View {
   return saved && saved in views ? (saved as View) : "day";
 }
 
-type Props = { tasks: Task[]; now: Date; onOpenNote: (id: string) => void };
+type Props = { tasks: Task[]; notes: Note[]; now: Date; onOpenNote: (id: string) => void };
+
+const CLASSES_KEY = "neotes-planner-classes";
 
 /** To-dos from every neote, by day and time. */
-export function Planner({ tasks, now, onOpenNote }: Props) {
+export function Planner({ tasks, notes, now, onOpenNote }: Props) {
   const today = dayKey(now);
   const [view, setView] = useState(savedView);
   const [day, setDay] = useState(today);
   const [sheet, setSheet] = useState<{ task: Task | null; due: string } | null>(null);
 
+  const [showClasses, setShowClasses] = useState(() => localStorage.getItem(CLASSES_KEY) !== "off");
+  const hasSchedules = notes.some((note) => note.type === "schedule" && !note.deletedAt);
+  const classes = (day: string) => (showClasses ? classesOn(notes, day) : []);
+  const toggleClasses = () => {
+    localStorage.setItem(CLASSES_KEY, showClasses ? "off" : "on");
+    setShowClasses(!showClasses);
+  };
+  const classRow = (one: ClassTime) => (
+    <ClassRow key={`${one.note.id}/${one.lesson.id}`} one={one} onOpen={() => onOpenNote(one.note.id)} />
+  );
+  /** Classes and to-dos together, by time. To-dos without a time go last. */
+  const mixed = (day: string) =>
+    [
+      ...classes(day).map((one) => ({ at: one.start, row: classRow(one) })),
+      ...on(day).map((task) => ({ at: task.start ?? Infinity, row: row(task) })),
+    ]
+      .sort((a, b) => a.at - b.at)
+      .map((item) => item.row);
   const on = (day: string) => tasks.filter((task) => task.day === day).sort(byTime);
   const show = (view: View) => {
     setView(view);
@@ -73,12 +95,29 @@ export function Planner({ tasks, now, onOpenNote }: Props) {
           <WeekStrip day={day} today={today} on={on} onPick={setDay} />
         )}
 
+        {hasSchedules && view !== "month" && (
+          <div className="flex shrink-0 items-center gap-2 px-4 pb-1.5 text-xs">
+            <span className="mr-auto">Classes show as dashed blocks behind to-dos</span>
+            <label className="flex items-center gap-1.5 font-bold">
+              Classes
+              <input
+                type="checkbox"
+                role="switch"
+                checked={showClasses}
+                onChange={toggleClasses}
+                className="toggle"
+              />
+            </label>
+          </div>
+        )}
+
         {view === "day" && (
           <DayHours
             key={day}
             day={day}
             now={day === today ? now : null}
             tasks={on(day)}
+            classes={classes(day)}
             unplanned={tasks.filter((task) => !task.day)}
             onPlan={plan}
             onCheck={check}
@@ -90,7 +129,7 @@ export function Planner({ tasks, now, onOpenNote }: Props) {
           <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule px-4 pb-24">
             {weekOf(day).map((one) => (
               <WeekDay key={one} day={one} selected={one === day}>
-                {on(one).map(row)}
+                {mixed(one)}
               </WeekDay>
             ))}
           </div>
@@ -98,7 +137,11 @@ export function Planner({ tasks, now, onOpenNote }: Props) {
         {view === "month" && (
           <div className="min-h-0 flex-1 overflow-y-auto border-t-2 border-rule px-4 pt-2 pb-24">
             <h3 className="font-display text-sm font-bold">{dayText(day)}</h3>
-            {on(day).length > 0 ? <ul>{on(day).map(row)}</ul> : <p className="text-sm">Nothing planned.</p>}
+            {on(day).length + classes(day).length > 0 ? (
+              <ul>{mixed(day)}</ul>
+            ) : (
+              <p className="text-sm">Nothing planned.</p>
+            )}
           </div>
         )}
       </div>
@@ -302,6 +345,21 @@ function TaskRow({ task, onPlan, onCheck }: { task: Task; onPlan: () => void; on
         <span className={`truncate ${task.checked ? "line-through opacity-65" : ""}`}>{task.text}</span>
       </button>
       <TickBox on={task.checked} label={`${task.text} is done`} onClick={onCheck} />
+    </li>
+  );
+}
+
+function ClassRow({ one, onOpen }: { one: ClassTime; onOpen: () => void }) {
+  return (
+    <li className="flex items-center gap-2 border-t border-rule text-sm first:border-t-0">
+      <span aria-hidden className={`class-block h-6 w-2 shrink-0 rounded-[3px] border border-dashed border-ink ${noteColors[one.lesson.color]}`} />
+      <button type="button" title="Open the schedule" onClick={onOpen} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left">
+        <span className="w-16 shrink-0 text-xs font-bold">{timeText(one.start)}</span>
+        <span className={`truncate ${one.cancelled ? "line-through opacity-65" : ""}`}>
+          {one.lesson.subject}
+          <span className="opacity-75">{[one.room, one.cancelled ? "cancelled" : ""].filter(Boolean).map((part) => ` · ${part}`)}</span>
+        </span>
+      </button>
     </li>
   );
 }

@@ -4,13 +4,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { brands } from "../lib/brands";
 import { updateNote, type Note } from "../lib/db";
 import { examCountdown } from "../lib/dates";
-import { countTasks, noteLines } from "../lib/noteText";
+import { countTasks, noteLines, type Line } from "../lib/noteText";
 import { colorOf, noteTypes } from "../lib/noteTypes";
 import type { Task } from "../lib/planner";
 import { sorts, type Sort } from "../lib/search";
 import { findUnopened, useOpened, useReminder } from "../lib/unopened";
 import { vaultAttrs } from "../lib/vault";
 import { websitesIn } from "../lib/websites";
+import { nextClass, scheduleIn, sessionsOn, shortName } from "../lib/schedule";
+import { dayKey, timeText } from "../lib/dates";
 import { BrandLogo } from "./BrandLogo";
 import { FilterRow } from "./FilterRow";
 import { TodayStrip } from "./TodayStrip";
@@ -30,6 +32,7 @@ const filters: Filter[] = [
   { name: "Prompts", empty: "No prompts yet.", shows: (n) => !n.deletedAt && n.type === "prompt" },
   { name: "Passwords", empty: "No passwords yet.", shows: (n) => !n.deletedAt && n.type === "password" },
   { name: "Websites", empty: "No websites yet.", shows: (n) => !n.deletedAt && n.type === "website" },
+  { name: "Schedules", empty: "No schedules yet.", shows: (n) => !n.deletedAt && n.type === "schedule" },
   {
     name: "Pinned",
     empty: "Nothing pinned. Open a neote and press the pin.",
@@ -85,7 +88,7 @@ export const Home = memo(function Home({ notes, tasks, now, activeId, grow, onOp
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
       <FilterRow options={options.map((option) => option.name)} value={filter.name} onPick={setFilterName} />
-      <TodayStrip tasks={tasks} now={now} onOpen={onPlanner} />
+      <TodayStrip tasks={tasks} next={nextClass(notes, now)} now={now} onOpen={onPlanner} />
 
       <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto px-4 pb-24">
         <select
@@ -138,7 +141,7 @@ type TileProps = { note: Note; active: boolean; grow: boolean; onOpen: (id: stri
 
 function Tile({ note, active, grow, onOpen }: TileProps) {
   const type = noteTypes[note.type];
-  const lines = noteLines(note.content).slice(0, 3);
+  const lines = (note.type === "schedule" ? scheduleLines(note) : noteLines(note.content)).slice(0, 3);
   const inTrash = Boolean(note.deletedAt);
   const tasks = note.type === "todo" || note.type === "grocery" ? countTasks(note.content) : null;
 
@@ -161,6 +164,11 @@ function Tile({ note, active, grow, onOpen }: TileProps) {
           {tasks && tasks.total > 0 && (
             <span className="normal-case">
               {tasks.done} of {tasks.total}
+            </span>
+          )}
+          {note.type === "schedule" && (
+            <span className="normal-case">
+              {scheduleIn(note.content).lessons.length === 1 ? "1 class" : `${scheduleIn(note.content).lessons.length} classes`}
             </span>
           )}
           {note.type === "website" && <span className="normal-case">{websitesIn(note.content).length} links</span>}
@@ -214,4 +222,14 @@ function Logos({ note }: { note: Note }) {
       ))}
     </span>
   );
+}
+
+/** Today's classes, or the classes when there are none today. */
+function scheduleLines(note: Note): Line[] {
+  const schedule = scheduleIn(note.content);
+  const today = sessionsOn(schedule, dayKey(new Date())).filter((one) => !one.cancelled);
+  if (today.length > 0) {
+    return today.map((one) => ({ text: `${timeText(one.start).replace(/\s?[AP]M$/i, "")} ${shortName(one.lesson)} ${one.room}`.trim() }));
+  }
+  return schedule.lessons.map((lesson) => ({ text: lesson.subject }));
 }

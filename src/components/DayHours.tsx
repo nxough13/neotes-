@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { timeText, toDue } from "../lib/dates";
 import { colorOf } from "../lib/noteTypes";
 import { DEFAULT_MINUTES, layOut, taskKey, type Task } from "../lib/planner";
+import type { ClassTime } from "../lib/schedule";
+import { noteColors } from "../lib/noteTypes";
 import { TickBox } from "./TickBox";
 
 const HOUR_PX = 48;
@@ -17,6 +19,8 @@ type Props = {
   /** Null when this is not today. */
   now: Date | null;
   tasks: Task[];
+  /** Shown behind the to-dos, as dashed blocks. */
+  classes: ClassTime[];
   unplanned: Task[];
   onPlan: (task: Task) => void;
   onCheck: (task: Task) => void;
@@ -25,7 +29,7 @@ type Props = {
 };
 
 /** One day by the hour. To-dos can be dragged onto an hour, or tapped to pick a time. */
-export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, onMove }: Props) {
+export function DayHours({ day, now, tasks, classes, unplanned, onPlan, onCheck, onNew, onMove }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   /** `start` is null while it is held outside the hours. */
@@ -39,7 +43,11 @@ export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, o
 
   useEffect(() => {
     // Starts at the first thing of the day, or now, with a bit of room above.
-    const first = Math.min(...timed.map((task) => task.start!), now ? atMinute(now) : 8 * 60);
+    const first = Math.min(
+      ...timed.map((task) => task.start!),
+      ...classes.map((one) => one.start),
+      now ? atMinute(now) : 8 * 60,
+    );
     scroller.current!.scrollTop = px(Math.max(0, first - 30));
     return () => stopDrag.current();
     // Only when a day opens. Moving things around must not scroll.
@@ -109,6 +117,27 @@ export function DayHours({ day, now, tasks, unplanned, onPlan, onCheck, onNew, o
           ))}
 
           <div className="pointer-events-none absolute inset-y-0 right-0 left-16">
+            {layOut(classes, (one) => [one.start, Math.max(one.end, one.start + 30)]).map(({ item: one, lane, lanes }) => (
+              // Behind: a tap here still adds a to-do at that hour.
+              <div
+                key={`${one.note.id}/${one.lesson.id}`}
+                aria-label={`Class: ${one.lesson.subject}, ${timeText(one.start)} to ${timeText(one.end)}${one.cancelled ? ", cancelled" : ""}`}
+                style={{
+                  top: px(one.start) + 1,
+                  height: Math.max(px(one.end - one.start) - 2, MIN_BLOCK_PX),
+                  left: `${(lane / lanes) * 100}%`,
+                  width: `calc(${100 / lanes}% - 2px)`,
+                }}
+                className={`class-block absolute overflow-hidden rounded-button border-2 border-dashed border-ink/70 px-2 pt-0.5 text-left text-xs leading-5 font-bold ${noteColors[one.lesson.color]} ${
+                  one.cancelled ? "line-through opacity-50" : ""
+                }`}
+              >
+                <span className="relative block truncate">
+                  {one.lesson.subject}
+                  <span className="font-medium">{[one.room, one.lesson.mode].filter(Boolean).map((part) => ` · ${part}`)}</span>
+                </span>
+              </div>
+            ))}
             {layOut(timed, (task) => [task.start!, Math.max(end(task, task.start!), task.start! + 30)]).map(
               ({ item: task, lane, lanes }) => {
                 const height = Math.max(px(end(task, task.start!) - task.start!), MIN_BLOCK_PX);

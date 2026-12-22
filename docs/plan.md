@@ -69,6 +69,7 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 3. Websites neote and the "not opened in a while" alert.
 4. Planner: Day, Week and Month. Its times do not notify yet; that comes with reminders in Phase 7.
 5. "Synced + PIN" and "Send to phone" for passwords come with Phase 6.
+6. Schedule neote (approved 2026-12-22, built before the phone): templates, optional start and end dates, add class with an overlap check, Week timetable and Day cards, cancel or move one day only, linked neotes, classes behind to-dos in the Planner and on the Today strip, and a "Be notified for each class" checkbox (a notification 30 minutes before each class while Neotes runs). Done when you can enter your whole class schedule and get a notification before each class.
 
 ## Phase 6: Android phone app (1 week)
 1. Make the web build a PWA (manifest, icons, service worker for offline).

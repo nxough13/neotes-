@@ -5,12 +5,14 @@ import { noteTypes, type NoteType } from "../lib/noteTypes";
 import { sectionHints, templates, type Template } from "../lib/templates";
 import { startVault } from "../lib/vault";
 import { AccountPicker } from "./AccountPicker";
+import { NewSchedule } from "./NewSchedule";
+import { scheduleDoc } from "../lib/schedule";
 import { Sheet } from "./Sheet";
 
 type TemplateType = keyof typeof templates;
 type NewType = TemplateType | "password";
 
-const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "password", "website", "blank"];
+const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "password", "website", "schedule", "blank"];
 
 export type NewNote = Pick<Template, "title" | "content"> & { deviceOnly?: boolean };
 
@@ -22,7 +24,7 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
   const reduced = useReducedMotion();
 
   const pick = (type: NewType) => {
-    if (type !== "password" && templates[type].length === 1) onCreate(type, templates[type][0]);
+    if (type !== "password" && type !== "schedule" && templates[type].length === 1) onCreate(type, templates[type][0]);
     else setType(type);
   };
 
@@ -31,6 +33,8 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
       title={
         type === "password"
           ? "New Passwords neote"
+          : type === "schedule"
+            ? "New Schedule neote"
           : type
             ? `Pick a ${noteTypes[type].label.toLowerCase()} template`
             : "What are you making?"
@@ -38,7 +42,9 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
       onBack={type ? () => setType(null) : undefined}
       onClose={onClose}
     >
-      {type === "password" ? (
+      {type === "schedule" ? (
+        <NewSchedule onCreate={(title, schedule) => onCreate("schedule", { title, content: scheduleDoc(schedule) })} />
+      ) : type === "password" ? (
         <AccountPicker
           onCreate={(names) =>
             onCreate("password", { title: "My accounts", content: startVault(names), deviceOnly: true })
