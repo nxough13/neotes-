@@ -97,6 +97,15 @@ pub fn add_blocked_hotkey(app: &AppHandle, label: &str) {
         .push(label.into());
 }
 
+pub fn remove_blocked_hotkey(app: &AppHandle, label: &str) {
+    app.state::<Panel>()
+        .blocked_hotkeys
+        .lock()
+        .unwrap()
+        .retain(|one| one != label);
+    let _ = app.emit("panel-state", state(app));
+}
+
 /// Brings Neotes in front. In Widget mode it goes back under other windows on blur.
 pub fn reveal(app: &AppHandle) {
     let Some(window) = window(app) else { return };

@@ -9,6 +9,7 @@ import { CrashScreen } from "./components/CrashScreen";
 import { QuickCapture } from "./components/QuickCapture";
 import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
 import { startCloud } from "./lib/cloud";
+import { watchForUpdates } from "./lib/update";
 import { removeExpired } from "./lib/db";
 import { isTauri } from "@tauri-apps/api/core";
 
@@ -25,9 +26,7 @@ if (!capture) {
 // In a browser (the phone app), Neotes fills the screen and keeps working offline.
 if (!isTauri()) {
   document.documentElement.classList.add("web");
-  void import("virtual:pwa-register").then(({ registerSW }) =>
-    registerSW({ immediate: true }),
-  );
+  void watchForUpdates();
 }
 // Asks Windows' web view not to clear the notes when the disk is nearly full.
 void navigator.storage?.persist?.();

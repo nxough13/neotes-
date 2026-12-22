@@ -1,3 +1,5 @@
+import { VERSION } from "../lib/update";
+import { CaptureKeys } from "./CaptureKeys";
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { modes } from "./ModeHint";
@@ -27,7 +29,6 @@ const keyboard = desktop || window.matchMedia("(pointer: fine)").matches;
 
 const shortcuts = [
   ["Ctrl+Alt+Q", "Show or hide Neotes, from anywhere"],
-  ["Ctrl+Alt+Space", "Quick note or ?word lookup, from anywhere"],
   ["Ctrl+Alt+W", "Widget or Floating, from anywhere"],
   ["Ctrl+N", "New neote"],
   ["Ctrl+K", "Search all neotes"],
@@ -166,6 +167,8 @@ export function SettingsSheet({
 
         <SyncSettings />
 
+        {desktop && <CaptureKeys />}
+
         {keyboard && (
           <section>
             <h3 className="mb-1 font-medium">Keyboard shortcuts</h3>
@@ -179,6 +182,8 @@ export function SettingsSheet({
             </dl>
           </section>
         )}
+
+        <p className="text-sm opacity-70">Neotes {VERSION}</p>
       </div>
     </Sheet>
   );

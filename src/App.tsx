@@ -34,6 +34,7 @@ import { LookupSheet } from "./components/LookupSheet";
 import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { syncNow, useCloud } from "./lib/cloud";
+import { updateNow, useUpdateReady } from "./lib/update";
 import { createNote, db, updateNote, type Note } from "./lib/db";
 import { countTasks, countWords, toText } from "./lib/noteText";
 import { cardsOf } from "./lib/study";
@@ -131,6 +132,7 @@ function Neotes({ notes }: { notes: Note[] }) {
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
   const [syncMenu, setSyncMenu] = useState(false);
+  const updateReady = useUpdateReady();
   const now = useNow();
   useClassAlerts(notes);
   const tasks = useMemo(() => findTasks(notes), [notes]);
@@ -490,6 +492,21 @@ function Neotes({ notes }: { notes: Note[] }) {
           )}
         </AnimatePresence>
 
+        {updateReady && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center gap-3 border-t-2 border-ink bg-todo px-4 py-2 text-sm font-bold text-on-type"
+          >
+            <span className="mr-auto">A new version of Neotes is ready.</span>
+            <button
+              type="button"
+              onClick={updateNow}
+              className="rounded-button border-2 border-ink bg-surface px-3 py-1 text-ink"
+            >
+              Update
+            </button>
+          </div>
+        )}
         <footer
           inert={sheet !== null}
           className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs"
@@ -499,7 +516,13 @@ function Neotes({ notes }: { notes: Note[] }) {
           </span>
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0
-              ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
+              ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. ${
+                  panel.blockedHotkeys.every((keys) =>
+                    keys.includes("quick capture"),
+                  )
+                    ? "Pick other keys in Settings."
+                    : "Open Neotes from the icon near the clock."
+                }`
               : (panel.expanded || !active) &&
                 !web &&
                 "Ctrl+Alt+Q shows or hides Neotes"}

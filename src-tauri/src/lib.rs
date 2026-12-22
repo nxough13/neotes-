@@ -17,7 +17,6 @@ const AUTOSTART_FLAG: &str = "--autostart";
 pub fn run() {
     let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyQ);
     let switch_mode = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
-    let quick_capture = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
 
     tauri::Builder::default()
         // Must be the first plugin: opening Neotes twice shows the running one instead.
@@ -38,7 +37,7 @@ pub fn run() {
                         panel::toggle_visible(app);
                     } else if shortcut == &switch_mode {
                         panel::toggle_floating(app);
-                    } else if shortcut == &quick_capture {
+                    } else if capture::is_capture_shortcut(app, shortcut) {
                         capture::toggle(app);
                     }
                 })
@@ -53,6 +52,8 @@ pub fn run() {
             panel::panel_hide,
             panel::panel_dock,
             capture::capture_hide,
+            capture::capture_keys,
+            capture::capture_set_keys,
             tray::autostart_state,
             tray::autostart_set,
             export::export_note,
@@ -70,7 +71,6 @@ pub fn run() {
             for (shortcut, label) in [
                 (show_hide, "Ctrl+Alt+Q"),
                 (switch_mode, "Ctrl+Alt+W"),
-                (quick_capture, "Ctrl+Alt+Space"),
             ] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
                     eprintln!("could not register {label}: {error}");
@@ -78,6 +78,7 @@ pub fn run() {
                 }
             }
 
+            capture::register_saved(handle);
             tray::create(handle)?;
             let quiet = std::env::args().any(|arg| arg == AUTOSTART_FLAG);
             panel::open_at_start(handle, quiet);
