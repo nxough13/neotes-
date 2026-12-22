@@ -5,6 +5,7 @@ import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import type { NoteType } from "../lib/noteTypes";
 import { sectionHints } from "../lib/templates";
+import { AddedTo } from "./captureLines";
 import { ChecklistItem, DoneLast } from "./checklist";
 import { Find, Tags } from "./find";
 import { Reviewer } from "./reviewer";
@@ -27,6 +28,7 @@ export function extensionsFor(
     Highlight,
     StudyTerm,
     StudyMeaning,
+    AddedTo,
     TaskList,
     ChecklistItem.configure({ nested: true, onPlan }),
     Placeholder.configure({

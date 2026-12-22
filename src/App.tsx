@@ -7,6 +7,7 @@ import {
   Cloud,
   CloudAlert,
   CloudOff,
+  Inbox,
   Layers2,
   Maximize2,
   Minimize2,
@@ -30,12 +31,14 @@ import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
 import { SchedulePage } from "./components/SchedulePage";
 import { WordsPage } from "./components/WordsPage";
+import { QuickCapturePage } from "./components/QuickCapturePage";
+import { gatherCaptures, strayCapture } from "./lib/captureTo";
 import { LookupSheet } from "./components/LookupSheet";
 import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { syncNow, useCloud } from "./lib/cloud";
 import { updateNow, useUpdateReady } from "./lib/update";
-import { createNote, db, updateNote, type Note } from "./lib/db";
+import { createNote, db, QUICK_ID, updateNote, type Note } from "./lib/db";
 import { countTasks, countWords, toText } from "./lib/noteText";
 import { cardsOf } from "./lib/study";
 import { useOpenNotes } from "./lib/openNotes";
@@ -125,9 +128,21 @@ function Neotes({ notes }: { notes: Note[] }) {
       : cloud.status === "error"
         ? CloudAlert
         : Cloud;
-  const open = useOpenNotes(notes);
+  // The Quick capture page has its own button, and is never listed with the neotes.
+  const listed = useMemo(
+    () => notes.filter((note) => note.id !== QUICK_ID),
+    [notes],
+  );
+  const quickNote = notes.find((note) => note.id === QUICK_ID);
+  useEffect(() => {
+    if (notes.some(strayCapture)) gatherCaptures().catch(console.error);
+  }, [notes]);
+  const open = useOpenNotes(listed);
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  /** The planner or the Quick capture page is showing instead of a neote. */
+  const side = planning || capturing;
   const [syncMenu, setSyncMenu] = useState(false);
   const updateReady = useUpdateReady();
   const now = useNow();
@@ -135,16 +150,25 @@ function Neotes({ notes }: { notes: Note[] }) {
   const tasks = useMemo(() => findTasks(notes), [notes]);
   useReminders(tasks);
   const ringingNow = useMemo(() => ringing(tasks, now), [tasks, now]);
-  const openNote = (id: string) => {
+  const openCapture = () => {
+    void saveNow();
     setPlanning(false);
+    setCapturing(true);
+  };
+  const openNote = (id: string) => {
+    if (id === QUICK_ID) return openCapture();
+    setPlanning(false);
+    setCapturing(false);
     open.openNote(id);
   };
   const goHome = () => {
     setPlanning(false);
+    setCapturing(false);
     open.goHome();
   };
   const openPlanner = () => {
     void saveNow();
+    setCapturing(false);
     setPlanning(true);
   };
 
@@ -234,7 +258,7 @@ function Neotes({ notes }: { notes: Note[] }) {
         }
         if (event.shiftKey) return;
         if (key === "n") return () => setSheet("new");
-        if (key === "k" || (key === "f" && (planning || !active)))
+        if (key === "k" || (key === "f" && (side || !active)))
           return () => setSheet("search");
         if (key === "p") return openPlanner;
         if (key === "d")
@@ -251,8 +275,7 @@ function Neotes({ notes }: { notes: Note[] }) {
         if (key === ",") return () => setSheet("settings");
         if (key === "e") return resize;
         if (key === "w")
-          return () =>
-            planning ? setPlanning(false) : active && closeTab(active.id);
+          return () => (side ? goHome() : active && closeTab(active.id));
       };
       const action = run();
       if (!action) return;
@@ -273,14 +296,14 @@ function Neotes({ notes }: { notes: Note[] }) {
   const trashFromHome = useStable((note: Note) => void moveToTrash(note));
   const showNew = useCallback(() => setSheet("new"), []);
 
-  const noteCount = notes.filter((note) => !note.deletedAt).length;
+  const noteCount = listed.filter((note) => !note.deletedAt).length;
   const home = (
     <Home
-      notes={notes}
+      notes={listed}
       tasks={tasks}
       now={now}
-      activeId={planning ? null : (active?.id ?? null)}
-      grow={!panel.expanded && !planning}
+      activeId={side ? null : (active?.id ?? null)}
+      grow={!panel.expanded && !side}
       onOpen={openFromHome}
       onOpenAll={openAll}
       onNew={showNew}
@@ -301,26 +324,41 @@ function Neotes({ notes }: { notes: Note[] }) {
       >
         <header
           data-tauri-drag-region
-          className="flex shrink-0 grabbable items-center gap-2 border-b-2 border-ink px-4 py-3"
+          className={`flex shrink-0 grabbable items-center border-b-2 border-ink px-4 py-3 ${web ? "gap-2" : "gap-1.5"}`}
         >
-          {(active || planning) && !panel.expanded && (
+          {(active || side) && !panel.expanded && (
             <IconButton icon={ArrowLeft} label="All neotes" onClick={goHome} />
           )}
-          <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
+          {/* The laptop's small window has no room for the name next to all the buttons. */}
+          <h1
+            className={`pointer-events-none font-display text-2xl font-bold tracking-tight ${
+              web
+                ? ""
+                : (active || side) && !panel.expanded
+                  ? "hidden"
+                  : "max-[389px]:hidden"
+            }`}
+          >
             neotes<span className="text-accent">.</span>
           </h1>
+          <span className={`flex-1 ${web ? "-ml-2" : "-ml-1.5"}`} />
           <IconButton
             icon={Search}
             label="Search all neotes (Ctrl+K)"
             onClick={() => setSheet("search")}
           />
-          {panel.expanded && !planning && (
-            <IconButton
-              icon={CalendarDays}
-              label="Planner (Ctrl+P)"
-              onClick={openPlanner}
-            />
-          )}
+          <IconButton
+            icon={Inbox}
+            label="Quick capture"
+            pressed={capturing}
+            onClick={capturing ? goHome : openCapture}
+          />
+          <IconButton
+            icon={CalendarDays}
+            label="Planner (Ctrl+P)"
+            pressed={planning}
+            onClick={planning ? goHome : openPlanner}
+          />
           {!web && (
             <IconButton
               icon={Layers2}
@@ -351,7 +389,7 @@ function Neotes({ notes }: { notes: Note[] }) {
 
         <LayoutGroup>
           <div inert={sheet !== null} className="flex min-h-0 flex-1">
-            {(panel.expanded || (!active && !planning)) && (
+            {(panel.expanded || (!active && !side)) && (
               <section
                 aria-label="Neotes"
                 className={
@@ -369,6 +407,14 @@ function Neotes({ notes }: { notes: Note[] }) {
                   tasks={tasks}
                   notes={notes}
                   now={now}
+                  onOpenNote={openNote}
+                />
+              </section>
+            ) : capturing ? (
+              <section aria-label="Quick capture" className="min-w-0 flex-1">
+                <QuickCapturePage
+                  note={quickNote}
+                  notes={listed}
                   onOpenNote={openNote}
                 />
               </section>
@@ -511,7 +557,11 @@ function Neotes({ notes }: { notes: Note[] }) {
           className="flex shrink-0 items-center gap-3 border-t-2 border-ink py-1.5 pr-3 pl-4 text-xs"
         >
           <span className="shrink-0">
-            {active && !planning ? summary(active) : plural(noteCount, "neote")}
+            {capturing
+              ? "Quick capture"
+              : active && !planning
+                ? summary(active)
+                : plural(noteCount, "neote")}
           </span>
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0

@@ -399,6 +399,16 @@ input.toggle {
     outline: 2px solid var(--color-ink);
   }
 
+  .added-to {
+    opacity: 0.55;
+  }
+
+  .added-to[data-added-title]:not([data-added-title=""])::after {
+    content: " → " attr(data-added-title);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
   .make-card {
     margin-left: 8px;
     border: 1.5px solid var(--color-ink);

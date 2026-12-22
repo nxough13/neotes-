@@ -94,7 +94,11 @@ async function receive({ id, rev, data }: Row) {
   await db.transaction("rw", db.notes, db.noteVersions, db.synced, async () => {
     const base = (await db.synced.get(id))?.base ?? null;
     const local = await db.notes.get(id);
-    const changedHere = local && base?.updatedAt !== local.updatedAt;
+    // A note made here and never touched, such as the empty Quick capture page, has nothing to keep.
+    const changedHere =
+      local &&
+      base?.updatedAt !== local.updatedAt &&
+      !(!base && isUntouched(local));
 
     if (!data) {
       if (changedHere) {

@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, isLive, type Note } from "./db";
+import { db, isLive, QUICK_ID, type Note } from "./db";
 
 const DAY_MS = 86_400_000;
 export const DEFAULT_DAYS = 15;
@@ -16,7 +16,10 @@ export function findUnopened(
 ): Unopened[] {
   const known = new Map(opened.map((entry) => [entry.id, entry]));
   return notes
-    .filter((note) => isLive(note) && !known.get(note.id)?.muted)
+    .filter(
+      (note) =>
+        isLive(note) && note.id !== QUICK_ID && !known.get(note.id)?.muted,
+    )
     .map((note) => {
       const last = Math.max(note.updatedAt, known.get(note.id)?.at ?? 0);
       return { note, days: Math.floor((now - last) / DAY_MS) };

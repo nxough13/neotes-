@@ -136,3 +136,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Neotes with the same title show a small number (1, 2, 3 by creation order) on their tiles.
 - Trash button next to "+": drag a neote onto it (long press on phones); tap to open the Trash. Delete forever and Empty Trash, also removed online.
 - Archive and unarchive from the ••• menu, with an Archived list. Archived neotes stay searchable; their reminders, classes and exam dates rest until unarchived.
+
+## 1.9.0 (2026-12-22)
+
+- Quick capture is a built-in page with its own button at the top, next to the Planner. It is never in the neotes list and cannot be renamed, archived or put in the Trash. Older "Quick capture" neotes (archived ones too) are moved into it once, and the old neotes go to the Trash.
+- Each line offers "Add to a neote?", and selected text offers "Add to a neote". Added text stays, faded with the neote it went to, and can be removed from the page.
+- The Planner button now shows in the small laptop window too.

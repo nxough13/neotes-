@@ -28,6 +28,9 @@ export type Note = {
   archivedAt?: number | null;
 };
 
+/** The built-in Quick capture page. It is a note underneath, so it syncs, but it is never listed. */
+export const QUICK_ID = "quick-capture";
+
 /** In use: not in the Trash and not archived. Archived neotes' reminders, classes and exams rest too. */
 export const isLive = (note: Note) => !note.deletedAt && !note.archivedAt;
 
@@ -101,10 +104,11 @@ export async function createNote(
     title?: string;
     content?: JSONContent | null;
     deviceOnly?: boolean;
+    id?: string;
   } = {},
 ): Promise<string> {
   const now = Date.now();
-  const id = crypto.randomUUID();
+  const id = start.id ?? crypto.randomUUID();
   await db.notes.add({
     id,
     type,
