@@ -110,9 +110,9 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Reminders on the laptop: natural language ("tomorrow 6pm", "every monday 8am"), picker, remind before, repeats (day, weekday, week, month), snooze, missed reminders, Windows notifications with Done / Snooze / Open cards in the app (Windows toasts from Tauri have no buttons on desktop), Today view = Planner Day + Today strip
 - [ ] Reminders on the phone (web push), with the phone app
 - [ ] Schedule from a photo of a class list (AI, free tier)
-- [ ] Word lookup note: English + Tagalog meanings, translation, "Did you mean", Ctrl+D lookup anywhere
-- [ ] Word list with tags, sort, learned flag
-- [ ] Flashcards and quizzes for words and Reviewer notes, exam countdown
+- [x] Word lookup note: English (Free Dictionary) + Tagalog (Wiktionary) meanings with the English, "Did you mean", Ctrl+D lookup inside Neotes; words looked up offline are filled in later
+- [x] Word list with tags, sort, learned flag
+- [x] Flashcards and quizzes for words and Reviewer notes, exam countdown (Design 1: Notebook index cards)
 - [ ] Quick capture box (Ctrl+Alt+Space, `?word` lookup)
 - [ ] Offline spelling underline
 
@@ -125,4 +125,4 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [ ] End-to-end encryption for all neotes (passwords already get it in v2)
 
 ## Known risk
-Free Tagalog dictionary sources are limited. Fallback: a bundled offline Tagalog-English word list, then AI explanations in v3.
+Free Tagalog dictionary sources are limited. Built with Wiktionary for now (online only); a bundled offline Tagalog-English word list and AI explanations in v3 remain fallbacks.

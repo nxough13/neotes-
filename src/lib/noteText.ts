@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/react";
 import { daysText, scheduleIn, shortName } from "./schedule";
 import { timeText } from "./dates";
 import { websitesIn } from "./websites";
+import { wordsIn } from "./words";
 
 /** One line of a note. `checked` is only set on checklist items. */
 export type Line = { text: string; checked?: boolean };
@@ -25,6 +26,9 @@ export function noteLines(content: JSONContent | null): Line[] {
     if (node.type === "website") {
       const { title, note } = node.attrs!;
       lines.push({ text: note ? `${title}: ${note}` : title });
+    } else if (node.type === "word") {
+      const { term, meaning } = node.attrs!;
+      lines.push({ text: meaning ? `${term}: ${meaning}` : term });
     } else if (node.type === "schedule") {
       lines.push(...scheduleLines({ type: "doc", content: [node] }).map((text) => ({ text })));
     } else if (node.type === "vault") {
@@ -84,7 +88,8 @@ export function findTags(title: string, content: JSONContent | null): string[] {
   // The names of web pages are not written by the person, so a # in those means nothing.
   const lines = [title, ...(websites.length ? [] : noteLines(content).map((line) => line.text))];
   const tags = lines.flatMap((line) => line.match(TAG) ?? []).map((tag) => tag.slice(1).toLowerCase());
-  return [...new Set([...tags, ...websites.flatMap((website) => website.tags)])].sort();
+  const words = wordsIn(content);
+  return [...new Set([...tags, ...websites.flatMap((website) => website.tags), ...words.flatMap((word) => word.tags)])].sort();
 }
 
 /**
@@ -124,6 +129,12 @@ export function toText(content: JSONContent | null, format: TextFormat = "prompt
         const about = [note, ...tags.map((tag: string) => `#${tag}`)].filter(Boolean).join(" ");
         const between = format === "md" ? ": " : "\n";
         out.push(link + (about && between + about), ...(format === "md" ? [] : [""]));
+        break;
+      }
+      case "word": {
+        const { term, meaning, example, tags } = node.attrs!;
+        const about = [meaning, example && `"${example}"`, ...tags.map((tag: string) => `#${tag}`)].filter(Boolean).join(" ");
+        out.push(format === "md" ? `- **${term}**${about ? `: ${about}` : ""}` : `${term}${about ? `: ${about}` : ""}`);
         break;
       }
       case "schedule":

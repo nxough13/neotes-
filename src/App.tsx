@@ -14,6 +14,8 @@ import { syncStatusText } from "./components/SyncSettings";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { Tabs } from "./components/Tabs";
 import { SchedulePage } from "./components/SchedulePage";
+import { WordsPage } from "./components/WordsPage";
+import { LookupSheet } from "./components/LookupSheet";
 import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { useCloud } from "./lib/cloud";
@@ -29,6 +31,7 @@ import { useStable } from "./lib/useStable";
 import { vaultAttrs } from "./lib/vault";
 import { websitesIn } from "./lib/websites";
 import { scheduleIn } from "./lib/schedule";
+import { wordsIn } from "./lib/words";
 import { useClassAlerts } from "./lib/classAlerts";
 import { useReminders } from "./lib/useReminders";
 import { ringing } from "./lib/reminders";
@@ -45,6 +48,7 @@ function summary({ type, content }: Note): string {
   }
   if (type === "password") return plural(vaultAttrs(content).count, "account");
   if (type === "website") return plural(websitesIn(content).length, "link");
+  if (type === "word") return plural(wordsIn(content).length, "word");
   if (type === "schedule") {
     const count = scheduleIn(content).lessons.length;
     return `${count} ${count === 1 ? "class" : "classes"}`;
@@ -103,7 +107,9 @@ function Neotes({ notes }: { notes: Note[] }) {
     if (activeId) markOpened([activeId]).catch(console.error);
   }, [activeId]);
 
-  const [sheet, setSheet] = useState<"new" | "search" | "settings" | null>(null);
+  const [sheet, setSheet] = useState<"new" | "search" | "settings" | "lookup" | null>(null);
+  /** The words selected when Ctrl+D was pressed. */
+  const [lookupStart, setLookupStart] = useState("");
   const [trashed, setTrashed] = useState<Note | null>(null);
 
   useEffect(() => {
@@ -119,7 +125,9 @@ function Neotes({ notes }: { notes: Note[] }) {
         ? WebsitesPage
         : active?.type === "schedule"
           ? SchedulePage
-          : NotePage;
+          : active?.type === "word"
+            ? WordsPage
+            : NotePage;
 
   // Tabs slide the way you move along them, like turning a page.
   const position = tabs.findIndex((note) => note.id === active?.id);
@@ -176,6 +184,13 @@ function Neotes({ notes }: { notes: Note[] }) {
         if (key === "n") return () => setSheet("new");
         if (key === "k" || (key === "f" && (planning || !active))) return () => setSheet("search");
         if (key === "p") return openPlanner;
+        if (key === "d")
+          return () => {
+            // A short selection is a word to look up; a long one is not.
+            const selected = window.getSelection()?.toString().trim() ?? "";
+            setLookupStart(selected.length <= 40 ? selected.split(/\s+/).slice(0, 3).join(" ") : "");
+            setSheet("lookup");
+          };
         if (key === ",") return () => setSheet("settings");
         if (key === "e") return resize;
         if (key === "w") return () => (planning ? setPlanning(false) : active && closeTab(active.id));
@@ -296,6 +311,16 @@ function Neotes({ notes }: { notes: Note[] }) {
               onCreate={(type, template) => {
                 setSheet(null);
                 void createNote(type, template).then(openNote);
+              }}
+            />
+          )}
+          {sheet === "lookup" && (
+            <LookupSheet
+              start={lookupStart}
+              onClose={closeSheet}
+              onOpenList={(id) => {
+                setSheet(null);
+                openNote(id);
               }}
             />
           )}

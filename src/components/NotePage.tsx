@@ -13,6 +13,8 @@ import { FormatBar } from "./FormatBar";
 import { IconButton } from "./IconButton";
 import { PageFrame, type PageProps } from "./PageFrame";
 import { PlanSheet, type Reminding } from "./PlanSheet";
+import { Study, type StudyMode } from "./Study";
+import { cardsOf } from "../lib/study";
 import { TitleInput } from "./TitleInput";
 import { TypeBar } from "./TypeBar";
 
@@ -29,9 +31,14 @@ export function NotePage(props: PageProps) {
   const [finding, setFinding] = useState(0);
   /** The place of the checklist item that is getting a time. */
   const [planning, setPlanning] = useState<number | null>(null);
+  const [studying, setStudying] = useState<StudyMode | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
   const editor = useEditor({
-    extensions: extensionsFor(note.type, () => titleInput.current?.focus(), setPlanning),
+    extensions: extensionsFor(
+      note.type,
+      () => titleInput.current?.focus(),
+      setPlanning,
+    ),
     content: note.content,
     editorProps: { attributes: { "aria-label": "Neote text" } },
     onUpdate: ({ editor }) => saveSoon(note.id, { content: editor.getJSON() }),
@@ -39,7 +46,12 @@ export function NotePage(props: PageProps) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+      if (
+        event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "f"
+      ) {
         event.preventDefault();
         setFinding((count) => count + 1);
       }
@@ -54,7 +66,9 @@ export function NotePage(props: PageProps) {
     if (same(content, editor.getJSON())) return;
     const { from } = editor.state.selection;
     editor.commands.setContent(content, { emitUpdate: false });
-    editor.commands.setTextSelection(Math.min(from, editor.state.doc.content.size));
+    editor.commands.setTextSelection(
+      Math.min(from, editor.state.doc.content.size),
+    );
   }, [editor, note.id, note.content]);
 
   const convert = async () => {
@@ -73,7 +87,11 @@ export function NotePage(props: PageProps) {
   const startWriting = () => {
     let target: number | undefined;
     editor.state.doc.descendants((node, pos) => {
-      if (target === undefined && node.type.name === "paragraph" && node.content.size === 0) {
+      if (
+        target === undefined &&
+        node.type.name === "paragraph" &&
+        node.content.size === 0
+      ) {
         target = pos + 1;
       }
     });
@@ -82,7 +100,12 @@ export function NotePage(props: PageProps) {
     editor.view.focus();
   };
 
-  const plan = (due: string | null, minutes: number, _text: string, extra: Reminding) => {
+  const plan = (
+    due: string | null,
+    minutes: number,
+    _text: string,
+    extra: Reminding,
+  ) => {
     const tr = editor.state.tr;
     tr.setNodeAttribute(planning!, "due", due);
     tr.setNodeAttribute(planning!, "minutes", due && minutes);
@@ -108,8 +131,14 @@ export function NotePage(props: PageProps) {
       }
       tools={
         <>
-          {finding > 0 && <FindBar editor={editor} focusCount={finding} onClose={() => setFinding(0)} />}
-          <TypeBar note={note} editor={editor} />
+          {finding > 0 && (
+            <FindBar
+              editor={editor}
+              focusCount={finding}
+              onClose={() => setFinding(0)}
+            />
+          )}
+          <TypeBar note={note} editor={editor} onStudy={setStudying} />
           <AnimatePresence initial={false}>
             {showFormat && (
               <motion.div
@@ -126,23 +155,43 @@ export function NotePage(props: PageProps) {
         </>
       }
       sheet={
-        planned && (
-          <PlanSheet
-            key="plan"
-            text={inlineText(planned.firstChild?.toJSON() ?? {})}
-            due={planned.attrs.due}
-            minutes={planned.attrs.minutes}
-            remind={planned.attrs.remind}
-            repeat={planned.attrs.repeat}
-            onSave={plan}
-            onClose={() => setPlanning(null)}
+        studying ? (
+          <Study
+            key="study"
+            note={note}
+            mode={studying}
+            cards={cardsOf({ ...note, content: editor.getJSON() })}
+            onMode={setStudying}
+            onClose={() => setStudying(null)}
           />
+        ) : (
+          planned && (
+            <PlanSheet
+              key="plan"
+              text={inlineText(planned.firstChild?.toJSON() ?? {})}
+              due={planned.attrs.due}
+              minutes={planned.attrs.minutes}
+              remind={planned.attrs.remind}
+              repeat={planned.attrs.repeat}
+              onSave={plan}
+              onClose={() => setPlanning(null)}
+            />
+          )
         )
       }
     >
       <div className="ruled-paper flex min-h-full flex-col pt-8 pr-5 pb-8 pl-14">
-        <TitleInput ref={titleInput} note={note} autoFocus={isUntouched(note)} onNext={startWriting} />
-        <EditorContent editor={editor} data-type={note.type} className="note-body flex flex-1 flex-col" />
+        <TitleInput
+          ref={titleInput}
+          note={note}
+          autoFocus={isUntouched(note)}
+          onNext={startWriting}
+        />
+        <EditorContent
+          editor={editor}
+          data-type={note.type}
+          className="note-body flex flex-1 flex-col"
+        />
       </div>
     </PageFrame>
   );

@@ -6,13 +6,14 @@ import { sectionHints, templates, type Template } from "../lib/templates";
 import { startVault } from "../lib/vault";
 import { AccountPicker } from "./AccountPicker";
 import { NewSchedule } from "./NewSchedule";
+import { wordsDoc, WORDS_TITLE } from "../lib/words";
 import { scheduleDoc } from "../lib/schedule";
 import { Sheet } from "./Sheet";
 
 type TemplateType = keyof typeof templates;
-type NewType = TemplateType | "password";
+type NewType = TemplateType | "password" | "word";
 
-const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "password", "website", "schedule", "blank"];
+const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "word", "password", "website", "schedule", "blank"];
 
 export type NewNote = Pick<Template, "title" | "content"> & { deviceOnly?: boolean };
 
@@ -24,6 +25,7 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
   const reduced = useReducedMotion();
 
   const pick = (type: NewType) => {
+    if (type === "word") return onCreate("word", { title: WORDS_TITLE, content: wordsDoc([]) });
     if (type !== "password" && type !== "schedule" && templates[type].length === 1) onCreate(type, templates[type][0]);
     else setType(type);
   };
@@ -50,7 +52,7 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
             onCreate("password", { title: "My accounts", content: startVault(names), deviceOnly: true })
           }
         />
-      ) : type ? (
+      ) : type && type !== "word" ? (
         <ul key={type} className="grid grid-cols-2 gap-3">
           {templates[type].map((template, index) => (
             <motion.li

@@ -192,6 +192,11 @@ input.toggle {
   }
 }
 
+/* Blue lines on a flashcard, like an index card. */
+.index-lines {
+  background-image: repeating-linear-gradient(transparent 0 29px, #dce7f5 29px 30px);
+}
+
 /* The tiles on home. */
 .tile {
   transition:

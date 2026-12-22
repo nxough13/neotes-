@@ -86,11 +86,11 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 Done on the laptop in 1.4.0 (2026-12-22): steps 1, 2, 3, 5 and the laptop half of 4. Done and Snooze sit on a card inside Neotes, because Windows notifications from Tauri have no buttons on desktop. Phone push comes with Phase 6.
 
 ## Phase 8: word lookup and study (2 weeks)
-1. Word lookup note type: English from the Free Dictionary API, Tagalog from a bundled word list; detect the language; "Did you mean".
-2. Ctrl+D lookup on selected words; offline words filled in later.
-3. Word list screen with tags, sort, learned.
-4. Flashcards and quizzes shared by Word list and Reviewer notes; exam countdown.
-5. Quick capture box (Ctrl+Alt+Space, `?word`).
+1. [x] Word lookup note type: English from the Free Dictionary API, Tagalog from Wiktionary (1.5.0); detect the language; "Did you mean".
+2. [x] Ctrl+D lookup on selected words (inside Neotes); offline words filled in later.
+3. [x] Word list screen with tags, sort, learned.
+4. [x] Flashcards and quizzes shared by Word list and Reviewer notes; exam countdown.
+5. [ ] Quick capture box (Ctrl+Alt+Space, `?word`).
 
 **Milestone: Version 2.** Notes on laptop and phone, reminders, word lookup, studying.
 

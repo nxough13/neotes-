@@ -128,7 +128,7 @@ export function PlanSheet({ text, due, minutes, remind: startRemind, repeat: sta
         </div>
         {time && (
           <label className="font-medium">
-            How long
+            Duration <span className="font-normal">(how long its block is in the Planner)</span>
             <select
               value={length}
               onChange={(event) => setLength(Number(event.target.value))}

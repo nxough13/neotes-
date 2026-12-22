@@ -79,6 +79,16 @@ Approved 2026-12-22 ([combined flow mockup](https://claude.ai/artifact/NY6H1YZxu
 
 Schedule type color: orange #FFB86B (tile, tab, chip). Each class keeps its own color.
 
+### 11. Word lookup and study (Design 1: Notebook index cards)
+Approved 2026-12-22 ([mockup](https://claude.ai/artifact/NY6H1YZxuswQVQyUqFDNxK#page-study)). Everything is a lined index card: a red line under the label, pale blue lines below.
+1. **Words neote ("Words I found"):** a lookup box at the top; the result is a big index card (word, sound, part of speech, ENGLISH or TAGALOG pill, meaning, with "English:" for Tagalog words, an example, "Saved to Word list"). A misspelling shows "Did you mean" chips and "Save it and write the meaning myself". Below, the word list with tag chips, Hide learned and a Newest / A to Z sort; a row opens to edit the meaning, tags, Learned or remove it. A sticky footer holds **Study N words** and **Quiz**.
+2. **Ctrl+D:** looks up the selected words in a sheet and saves the word to the newest Words neote.
+3. **Flashcards:** one card at a time; tap or Space flips it; **Again** (1) sends it to the end, **Got it** (2) moves on. The end card says who needed another go and offers Again with missed, Take the quiz, Done.
+4. **Quiz:** "What does this mean?", four lettered choices taken from the other answers (keys 1 to 4), green right and coral wrong, then a results card with a score ring, YOU MISSED, progress and Retry missed.
+5. **Reviewer neotes:** Flashcards and Quiz buttons, and a green exam banner ("Exam in 5 days · Sun, Dec 27 · 4 to review") once an exam date is set.
+
+Words type color: blue #9CC9FF.
+
 ## Colors
 
 | Role | Light theme | Dark theme |
