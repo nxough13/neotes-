@@ -1,3 +1,4 @@
+mod capture;
 mod clipboard;
 mod export;
 mod panel;
@@ -16,6 +17,7 @@ const AUTOSTART_FLAG: &str = "--autostart";
 pub fn run() {
     let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyQ);
     let switch_mode = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
+    let quick_capture = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
 
     tauri::Builder::default()
         // Must be the first plugin: opening Neotes twice shows the running one instead.
@@ -36,6 +38,8 @@ pub fn run() {
                         panel::toggle_visible(app);
                     } else if shortcut == &switch_mode {
                         panel::toggle_floating(app);
+                    } else if shortcut == &quick_capture {
+                        capture::toggle(app);
                     }
                 })
                 .build(),
@@ -48,6 +52,7 @@ pub fn run() {
             panel::panel_set_expanded,
             panel::panel_hide,
             panel::panel_dock,
+            capture::capture_hide,
             tray::autostart_state,
             tray::autostart_set,
             export::export_note,
@@ -62,7 +67,11 @@ pub fn run() {
             panel::init(handle);
 
             // Another program may already own a hotkey. Neotes still works from the tray.
-            for (shortcut, label) in [(show_hide, "Ctrl+Alt+Q"), (switch_mode, "Ctrl+Alt+W")] {
+            for (shortcut, label) in [
+                (show_hide, "Ctrl+Alt+Q"),
+                (switch_mode, "Ctrl+Alt+W"),
+                (quick_capture, "Ctrl+Alt+Space"),
+            ] {
                 if let Err(error) = app.global_shortcut().register(shortcut) {
                     eprintln!("could not register {label}: {error}");
                     panel::add_blocked_hotkey(handle, label);
@@ -76,6 +85,20 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             let app = window.app_handle();
+            // The quick capture box hides when it is left, and is never closed for good.
+            if capture::is_capture(window.label()) {
+                match event {
+                    WindowEvent::Focused(false) => {
+                        let _ = window.hide();
+                    }
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    _ => {}
+                }
+                return;
+            }
             match event {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => panel::remember_frame(app),
                 WindowEvent::Focused(false) => panel::on_blur(app),

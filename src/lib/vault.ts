@@ -24,16 +24,33 @@ const LOCK_AFTER_MS = 5 * 60_000;
 const ROUNDS = 600_000;
 
 let key: CryptoKey | null = null;
+/**
+ * Keys of synced Passwords neotes opened on this device, by their scrambled key. A synced neote
+ * carries its own random key, scrambled with its PIN, so the same PIN opens it on every device.
+ * When its PIN is changed anywhere, the scrambled key changes too and it locks here.
+ */
+const syncedKeys = new Map<string, CryptoKey>();
+/** Bumped on every lock and unlock, for React. */
+let version = 0;
 let lastUsed = 0;
 const listeners = new Set<() => void>();
 
-function setKey(next: CryptoKey | null) {
-  key = next;
+function changed() {
+  version++;
   lastUsed = Date.now();
   listeners.forEach((listener) => listener());
 }
 
-export const lockVault = () => setKey(null);
+function setKey(next: CryptoKey | null) {
+  key = next;
+  changed();
+}
+
+/** Locks every Passwords neote, synced ones too. */
+export const lockVault = () => {
+  syncedKeys.clear();
+  setKey(null);
+};
 
 /** Call whenever someone does something with their passwords. */
 export function keepUnlocked() {
@@ -41,7 +58,8 @@ export function keepUnlocked() {
 }
 
 function lockIfIdle() {
-  if (key && Date.now() - lastUsed >= LOCK_AFTER_MS) lockVault();
+  if ((key || syncedKeys.size) && Date.now() - lastUsed >= LOCK_AFTER_MS)
+    lockVault();
 }
 
 if (typeof window !== "undefined") {
@@ -50,22 +68,40 @@ if (typeof window !== "undefined") {
   window.addEventListener("focus", lockIfIdle);
 }
 
-export const useVaultOpen = () =>
+/** Whether this Passwords neote can be read now. */
+export const isOpen = (content: JSONContent | null) => {
+  const { lock } = vaultAttrs(content);
+  return lock ? syncedKeys.has(lock.data) : key !== null;
+};
+
+export function useVaultOpen(content: JSONContent | null) {
   useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => key !== null,
+    () => version,
   );
+  return isOpen(content);
+}
 
-const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-const decode = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+const encode = (bytes: Uint8Array) =>
+  btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+const decode = (text: string) =>
+  Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
-async function keyFromPin(pin: string, salt: Uint8Array<ArrayBuffer>, rounds: number) {
-  const secret = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, [
-    "deriveKey",
-  ]);
+async function keyFromPin(
+  pin: string,
+  salt: Uint8Array<ArrayBuffer>,
+  rounds: number,
+) {
+  const secret = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(pin),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
   return crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds },
     secret,
@@ -77,7 +113,10 @@ async function keyFromPin(pin: string, salt: Uint8Array<ArrayBuffer>, rounds: nu
 
 type Sealed = { iv: string; data: string };
 
-async function encrypt(key: CryptoKey, bytes: Uint8Array<ArrayBuffer>): Promise<Sealed> {
+async function encrypt(
+  key: CryptoKey,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Sealed> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
   return { iv: encode(iv), data: encode(new Uint8Array(data)) };
@@ -85,7 +124,13 @@ async function encrypt(key: CryptoKey, bytes: Uint8Array<ArrayBuffer>): Promise<
 
 /** Throws when the key is not the right one. */
 const decrypt = async (key: CryptoKey, { iv, data }: Sealed) =>
-  new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(iv) }, key, decode(data)));
+  new Uint8Array(
+    await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: decode(iv) },
+      key,
+      decode(data),
+    ),
+  );
 
 const importKey = (raw: Uint8Array<ArrayBuffer>) =>
   crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -93,7 +138,101 @@ const importKey = (raw: Uint8Array<ArrayBuffer>) =>
 async function saveKey(raw: Uint8Array<ArrayBuffer>, pin: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const sealed = await encrypt(await keyFromPin(pin, salt, ROUNDS), raw);
-  await db.vault.put({ key: "vault", salt: encode(salt), rounds: ROUNDS, ...sealed });
+  await db.vault.put({
+    key: "vault",
+    salt: encode(salt),
+    rounds: ROUNDS,
+    ...sealed,
+  });
+}
+
+/** A synced neote's key, scrambled with its PIN. The PIN itself is never saved anywhere. */
+type Lock = Sealed & { salt: string; rounds: number };
+
+async function lockWith(
+  raw: Uint8Array<ArrayBuffer>,
+  pin: string,
+): Promise<Lock> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const sealed = await encrypt(await keyFromPin(pin, salt, ROUNDS), raw);
+  return { salt: encode(salt), rounds: ROUNDS, ...sealed };
+}
+
+async function openLock(lock: Lock, pin: string) {
+  try {
+    return await decrypt(
+      await keyFromPin(pin, decode(lock.salt), lock.rounds),
+      lock,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** The PIN for synced passwords: a copy online can be guessed at forever, so it has to be longer. */
+export const MIN_SYNCED_PIN = 8;
+
+export function syncedPinProblem(pin: string, again: string): string | null {
+  if (
+    pin.length < MIN_SYNCED_PIN ||
+    !/\p{L}/u.test(pin) ||
+    !/\p{N}/u.test(pin)
+  ) {
+    return `Use ${MIN_SYNCED_PIN} or more characters, with both letters and numbers.`;
+  }
+  return pin === again ? null : "The two PINs are not the same.";
+}
+
+/**
+ * Turns accounts into a synced Passwords neote, with a new key that only `pin` opens, and leaves
+ * it open. Nothing readable is kept outside the scrambled part, not even which accounts it has.
+ */
+export async function makeSynced(
+  accounts: Account[],
+  pin: string,
+): Promise<JSONContent> {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const lock = await lockWith(raw, pin);
+  const noteKey = await importKey(raw);
+  syncedKeys.set(lock.data, noteKey);
+  changed();
+  return sealedDoc(noteKey, lock, accounts);
+}
+
+async function sealedDoc(noteKey: CryptoKey, lock: Lock, accounts: Account[]) {
+  const sealed = await encrypt(
+    noteKey,
+    new TextEncoder().encode(JSON.stringify(accounts)),
+  );
+  return vaultDoc({ brands: [], count: 0, synced: true, lock, sealed });
+}
+
+/** False when the PIN is wrong. */
+export async function unlockSynced(
+  content: JSONContent | null,
+  pin: string,
+): Promise<boolean> {
+  const { lock } = vaultAttrs(content);
+  const raw = lock && (await openLock(lock, pin));
+  if (!lock || !raw) return false;
+  syncedKeys.set(lock.data, await importKey(raw));
+  changed();
+  return true;
+}
+
+/** The same neote with a new PIN, or null when `from` is wrong. Other devices then need the new one. */
+export async function changeSyncedPin(
+  content: JSONContent | null,
+  from: string,
+  to: string,
+) {
+  const attrs = vaultAttrs(content);
+  const raw = attrs.lock && (await openLock(attrs.lock, from));
+  if (!raw) return null;
+  const lock = await lockWith(raw, to);
+  syncedKeys.set(lock.data, await importKey(raw));
+  changed();
+  return vaultDoc({ ...attrs, lock });
 }
 
 /** Null when the PIN is wrong. */
@@ -101,7 +240,10 @@ async function openKey(pin: string) {
   const vault = await db.vault.get("vault");
   if (!vault) return null;
   try {
-    return await decrypt(await keyFromPin(pin, decode(vault.salt), vault.rounds), vault);
+    return await decrypt(
+      await keyFromPin(pin, decode(vault.salt), vault.rounds),
+      vault,
+    );
   } catch {
     return null;
   }
@@ -132,7 +274,11 @@ export async function eraseVault() {
   await db.transaction("rw", db.vault, db.notes, db.noteVersions, async () => {
     const notes = await db.notes.where("type").equals("password").toArray();
     for (const note of notes) {
-      await db.notes.put({ ...note, content: startVault([]), updatedAt: Date.now() });
+      await db.notes.put({
+        ...note,
+        content: startVault([]),
+        updatedAt: Date.now(),
+      });
       await db.noteVersions.where("noteId").equals(note.id).delete();
     }
     await db.vault.clear();
@@ -144,11 +290,24 @@ export async function eraseVault() {
  * What a Passwords neote keeps as its content. Readable without the PIN: which known logos it has
  * and how many accounts, for its tile. `names` are accounts picked before there was anything secret.
  */
-export type VaultAttrs = { brands: string[]; count: number; names?: string[]; sealed?: Sealed };
+export type VaultAttrs = {
+  brands: string[];
+  count: number;
+  names?: string[];
+  sealed?: Sealed;
+  /** Synced + PIN: the neote's own key, scrambled with its PIN. */
+  synced?: boolean;
+  lock?: Lock;
+};
 
-const vaultDoc = (attrs: VaultAttrs): JSONContent => ({ type: "doc", content: [{ type: "vault", attrs }] });
+const vaultDoc = (attrs: VaultAttrs): JSONContent => ({
+  type: "doc",
+  content: [{ type: "vault", attrs }],
+});
 
-const brandsOf = (names: string[]) => [...new Set(names.flatMap((name) => brandNamed(name)?.id ?? []))];
+const brandsOf = (names: string[]) => [
+  ...new Set(names.flatMap((name) => brandNamed(name)?.id ?? [])),
+];
 
 export const startVault = (names: string[]) =>
   vaultDoc({ brands: brandsOf(names), count: names.length, names });
@@ -165,31 +324,48 @@ export const newAccount = (name: string): Account => ({
   notes: "",
 });
 
-/** Throws when the vault is locked. */
-export async function seal(accounts: Account[]): Promise<JSONContent> {
+/** Scrambles accounts the way `content` is kept: synced, or on this device. Throws when it is locked. */
+export async function seal(
+  accounts: Account[],
+  content: JSONContent | null = null,
+): Promise<JSONContent> {
+  const { lock } = vaultAttrs(content);
+  if (lock) {
+    const noteKey = syncedKeys.get(lock.data);
+    if (!noteKey) throw new Error("The vault is locked");
+    return sealedDoc(noteKey, lock, accounts);
+  }
   if (!key) throw new Error("The vault is locked");
-  const sealed = await encrypt(key, new TextEncoder().encode(JSON.stringify(accounts)));
+  const sealed = await encrypt(
+    key,
+    new TextEncoder().encode(JSON.stringify(accounts)),
+  );
   const names = accounts.map((account) => account.name);
   return vaultDoc({ brands: brandsOf(names), count: accounts.length, sealed });
 }
 
 /** Throws when it was scrambled with a key that is gone. */
 export async function unseal(content: JSONContent | null): Promise<Account[]> {
-  const { names, sealed } = vaultAttrs(content);
+  const { names, sealed, lock } = vaultAttrs(content);
   if (!sealed) return (names ?? []).map(newAccount);
-  if (!key) throw new Error("The vault is locked");
-  return JSON.parse(new TextDecoder().decode(await decrypt(key, sealed))) as Account[];
+  const opener = lock ? syncedKeys.get(lock.data) : key;
+  if (!opener) throw new Error("The vault is locked");
+  return JSON.parse(
+    new TextDecoder().decode(await decrypt(opener, sealed)),
+  ) as Account[];
 }
 
 /** No letters or numbers that look alike, for when it has to be typed over. */
-const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!#$%&*+-=?@";
+const LETTERS =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!#$%&*+-=?@";
 
 export function makePassword(length = 18): string {
   let made = "";
   while (made.length < length) {
     for (const byte of crypto.getRandomValues(new Uint8Array(length))) {
       // Skipping the rest keeps every character equally likely.
-      if (byte < 256 - (256 % LETTERS.length) && made.length < length) made += LETTERS[byte % LETTERS.length];
+      if (byte < 256 - (256 % LETTERS.length) && made.length < length)
+        made += LETTERS[byte % LETTERS.length];
     }
   }
   return made;

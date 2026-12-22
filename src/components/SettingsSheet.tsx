@@ -27,6 +27,7 @@ const keyboard = desktop || window.matchMedia("(pointer: fine)").matches;
 
 const shortcuts = [
   ["Ctrl+Alt+Q", "Show or hide Neotes, from anywhere"],
+  ["Ctrl+Alt+Space", "Quick note or ?word lookup, from anywhere"],
   ["Ctrl+Alt+W", "Widget or Floating, from anywhere"],
   ["Ctrl+N", "New neote"],
   ["Ctrl+K", "Search all neotes"],

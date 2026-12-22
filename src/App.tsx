@@ -63,7 +63,10 @@ function summary({ type, content }: Note): string {
     const { total, done } = countTasks(content);
     return plural(total - done, "item") + " left";
   }
-  if (type === "password") return plural(vaultAttrs(content).count, "account");
+  if (type === "password") {
+    const { synced, count } = vaultAttrs(content);
+    return synced ? "Synced + PIN" : plural(count, "account");
+  }
   if (type === "website") return plural(websitesIn(content).length, "link");
   if (type === "word") return plural(wordsIn(content).length, "word");
   if (type === "schedule") {

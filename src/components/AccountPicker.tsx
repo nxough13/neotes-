@@ -1,36 +1,53 @@
 import { useState } from "react";
-import { Monitor, Plus, ShieldCheck, Smartphone } from "lucide-react";
+import { Monitor, Plus, ShieldCheck } from "lucide-react";
 import { quickBrands } from "../lib/brands";
 import { BrandLogo } from "./BrandLogo";
 import { bigButton, textField } from "./styles";
 import { TickMark } from "./TickBox";
+import { PinForm } from "./PinForm";
+import { SyncedPinNotes } from "./PasswordsPage";
+import { syncedPinProblem } from "../lib/vault";
 
 const places = [
-  { name: "This device only", icon: Monitor, ready: true },
-  { name: "Synced + PIN", icon: ShieldCheck, ready: false },
-  { name: "Send to phone", icon: Smartphone, ready: false },
-];
+  { id: "device", name: "This device only", icon: Monitor },
+  { id: "synced", name: "Synced + PIN", icon: ShieldCheck },
+] as const;
 
-/** The first step of a new Passwords neote. */
-export function AccountPicker({ onCreate }: { onCreate: (names: string[]) => void }) {
+/** The first step of a new Passwords neote. `pin` is only given for synced ones. */
+export function AccountPicker({
+  onCreate,
+}: {
+  onCreate: (names: string[], pin: string | null) => Promise<void> | void;
+}) {
+  const [place, setPlace] = useState<"device" | "synced">("device");
   const [others, setOthers] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [other, setOther] = useState("");
 
   const toggle = (name: string) =>
-    setPicked(picked.includes(name) ? picked.filter((one) => one !== name) : [...picked, name]);
+    setPicked(
+      picked.includes(name)
+        ? picked.filter((one) => one !== name)
+        : [...picked, name],
+    );
 
   const addOther = () => {
     const name = other.trim();
     setOther("");
     if (!name || picked.includes(name)) return;
     setPicked([...picked, name]);
-    if (!quickBrands.some((brand) => brand.name === name) && !others.includes(name)) setOthers([...others, name]);
+    if (
+      !quickBrands.some((brand) => brand.name === name) &&
+      !others.includes(name)
+    )
+      setOthers([...others, name]);
   };
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="font-display font-bold">Which accounts do you want to add?</h3>
+      <h3 className="font-display font-bold">
+        Which accounts do you want to add?
+      </h3>
       <ul className="grid grid-cols-2 gap-2">
         {[...quickBrands.map((brand) => brand.name), ...others].map((name) => {
           const on = picked.includes(name);
@@ -69,41 +86,72 @@ export function AccountPicker({ onCreate }: { onCreate: (names: string[]) => voi
           onChange={(event) => setOther(event.target.value)}
           className={`${textField} min-w-0 flex-1`}
         />
-        <button type="submit" aria-label="Add other account" className={`${bigButton} bg-surface`}>
+        <button
+          type="submit"
+          aria-label="Add other account"
+          className={`${bigButton} bg-surface`}
+        >
           <Plus size={18} strokeWidth={2.4} aria-hidden />
         </button>
       </form>
 
       <div>
         <h3 className="mb-1.5 font-display font-bold">Saved on</h3>
-        <ul className="grid grid-cols-3 overflow-hidden rounded-button border-2 border-ink text-center text-xs font-bold">
-          {places.map(({ name, icon: Icon, ready }) => (
-            <li
-              key={name}
-              aria-current={ready || undefined}
-              className={`flex flex-col items-center gap-1 px-1 py-2 ${ready ? "bg-todo text-on-type" : "opacity-60"}`}
+        <div
+          role="radiogroup"
+          aria-label="Saved on"
+          className="grid grid-cols-2 overflow-hidden rounded-button border-2 border-ink text-center text-xs font-bold"
+        >
+          {places.map(({ id, name, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={place === id}
+              onClick={() => setPlace(id)}
+              className={`flex flex-col items-center gap-1 px-1 py-2 ${place === id ? "bg-todo text-on-type" : ""}`}
             >
               <Icon size={16} strokeWidth={2.4} aria-hidden />
               {name}
-              {!ready && <span className="font-normal">Coming later</span>}
-            </li>
+            </button>
           ))}
-        </ul>
+        </div>
         <p className="mt-1.5 text-sm">
-          Scrambled with your PIN and never sent online. The other two come with the phone app.
+          {place === "device"
+            ? "Scrambled with your PIN and never sent online. Stays on this device only."
+            : "On all your signed-in devices, scrambled with a PIN just for these before syncing."}
         </p>
       </div>
 
-      <div className="flex items-center gap-3">
-        <p className="mr-auto text-sm">
-          {picked.length === 0
-            ? "You can add accounts later too"
-            : `${picked.length} account${picked.length === 1 ? "" : "s"} ready to fill in`}
-        </p>
-        <button type="button" onClick={() => onCreate(picked)} className={`${bigButton} bg-accent text-on-type`}>
-          Create neote
-        </button>
-      </div>
+      {place === "synced" ? (
+        <div>
+          <SyncedPinNotes />
+          <PinForm
+            fields={["PIN for synced passwords", "Same PIN again"]}
+            submit="Create neote"
+            onSubmit={async ([pin, again]) => {
+              const problem = syncedPinProblem(pin, again);
+              if (!problem) await onCreate(picked, pin);
+              return problem;
+            }}
+          />
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <p className="mr-auto text-sm">
+            {picked.length === 0
+              ? "You can add accounts later too"
+              : `${picked.length} account${picked.length === 1 ? "" : "s"} ready to fill in`}
+          </p>
+          <button
+            type="button"
+            onClick={() => void onCreate(picked, null)}
+            className={`${bigButton} bg-accent text-on-type`}
+          >
+            Create neote
+          </button>
+        </div>
+      )}
     </div>
   );
 }

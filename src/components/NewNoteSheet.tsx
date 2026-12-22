@@ -3,7 +3,7 @@ import type { JSONContent } from "@tiptap/react";
 import { motion, useReducedMotion } from "motion/react";
 import { noteTypes, type NoteType } from "../lib/noteTypes";
 import { sectionHints, templates, type Template } from "../lib/templates";
-import { startVault } from "../lib/vault";
+import { makeSynced, newAccount, startVault } from "../lib/vault";
 import { AccountPicker } from "./AccountPicker";
 import { NewSchedule } from "./NewSchedule";
 import { wordsDoc, WORDS_TITLE } from "../lib/words";
@@ -13,11 +13,27 @@ import { Sheet } from "./Sheet";
 type TemplateType = keyof typeof templates;
 type NewType = TemplateType | "password" | "word";
 
-const newTypes: NewType[] = ["note", "todo", "grocery", "prompt", "reviewer", "word", "password", "website", "schedule", "blank"];
+const newTypes: NewType[] = [
+  "note",
+  "todo",
+  "grocery",
+  "prompt",
+  "reviewer",
+  "word",
+  "password",
+  "website",
+  "schedule",
+  "blank",
+];
 
-export type NewNote = Pick<Template, "title" | "content"> & { deviceOnly?: boolean };
+export type NewNote = Pick<Template, "title" | "content"> & {
+  deviceOnly?: boolean;
+};
 
-type Props = { onCreate: (type: NoteType, start: NewNote) => void; onClose: () => void };
+type Props = {
+  onCreate: (type: NoteType, start: NewNote) => void;
+  onClose: () => void;
+};
 
 /** The "+" flow: pick a type, then a template. */
 export function NewNoteSheet({ onCreate, onClose }: Props) {
@@ -25,8 +41,14 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
   const reduced = useReducedMotion();
 
   const pick = (type: NewType) => {
-    if (type === "word") return onCreate("word", { title: WORDS_TITLE, content: wordsDoc([]) });
-    if (type !== "password" && type !== "schedule" && templates[type].length === 1) onCreate(type, templates[type][0]);
+    if (type === "word")
+      return onCreate("word", { title: WORDS_TITLE, content: wordsDoc([]) });
+    if (
+      type !== "password" &&
+      type !== "schedule" &&
+      templates[type].length === 1
+    )
+      onCreate(type, templates[type][0]);
     else setType(type);
   };
 
@@ -37,19 +59,32 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
           ? "New Passwords neote"
           : type === "schedule"
             ? "New Schedule neote"
-          : type
-            ? `Pick a ${noteTypes[type].label.toLowerCase()} template`
-            : "What are you making?"
+            : type
+              ? `Pick a ${noteTypes[type].label.toLowerCase()} template`
+              : "What are you making?"
       }
       onBack={type ? () => setType(null) : undefined}
       onClose={onClose}
     >
       {type === "schedule" ? (
-        <NewSchedule onCreate={(title, schedule) => onCreate("schedule", { title, content: scheduleDoc(schedule) })} />
+        <NewSchedule
+          onCreate={(title, schedule) =>
+            onCreate("schedule", { title, content: scheduleDoc(schedule) })
+          }
+        />
       ) : type === "password" ? (
         <AccountPicker
-          onCreate={(names) =>
-            onCreate("password", { title: "My accounts", content: startVault(names), deviceOnly: true })
+          onCreate={async (names, pin) =>
+            pin
+              ? onCreate("password", {
+                  title: "Synced passwords",
+                  content: await makeSynced(names.map(newAccount), pin),
+                })
+              : onCreate("password", {
+                  title: "My accounts",
+                  content: startVault(names),
+                  deviceOnly: true,
+                })
           }
         />
       ) : type && type !== "word" ? (
@@ -59,7 +94,11 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
               key={template.name}
               initial={{ transform: "translateX(48px)", opacity: 0 }}
               animate={{ transform: "translateX(0px)", opacity: 1 }}
-              transition={reduced ? { duration: 0 } : { delay: index * 0.04, duration: 0.2 }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { delay: index * 0.04, duration: 0.2 }
+              }
             >
               <button
                 type="button"
@@ -68,8 +107,12 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
                 className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
               >
                 <Preview content={template.content} />
-                <span className="mt-2 font-display leading-tight font-bold">{template.name}</span>
-                <span className="text-sm leading-snug">{template.description}</span>
+                <span className="mt-2 font-display leading-tight font-bold">
+                  {template.name}
+                </span>
+                <span className="text-sm leading-snug">
+                  {template.description}
+                </span>
               </button>
             </motion.li>
           ))}
@@ -84,8 +127,12 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
                 onClick={() => pick(option)}
                 className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[option].color}`}
               >
-                <span className="block font-display font-bold">{noteTypes[option].label}</span>
-                <span className="block text-sm leading-snug">{noteTypes[option].hint}</span>
+                <span className="block font-display font-bold">
+                  {noteTypes[option].label}
+                </span>
+                <span className="block text-sm leading-snug">
+                  {noteTypes[option].hint}
+                </span>
               </button>
             </li>
           ))}
@@ -97,7 +144,10 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
 
 /** A tiny page showing the template's first lines. */
 function Preview({ content }: { content: JSONContent | null }) {
-  const blocks = content?.content ?? [{ type: "paragraph" }, { type: "paragraph" }];
+  const blocks = content?.content ?? [
+    { type: "paragraph" },
+    { type: "paragraph" },
+  ];
   return (
     <span
       aria-hidden

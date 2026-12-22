@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { KeyRound, Lock, Plus, Search } from "lucide-react";
-import { hasUnsaved, saveSoon } from "../lib/autosave";
+import { KeyRound, Lock, Plus, Search, ShieldCheck } from "lucide-react";
+import { hasUnsaved, saveNow, saveSoon } from "../lib/autosave";
 import { quickBrands } from "../lib/brands";
-import { db } from "../lib/db";
+import { db, updateNote } from "../lib/db";
 import { CLEAR_AFTER_SECONDS, copySecret } from "../lib/secretCopy";
 import {
   changePin,
+  changeSyncedPin,
   createPin,
   eraseVault,
   keepUnlocked,
   lockVault,
+  makeSynced,
   newAccount,
   seal,
+  syncedPinProblem,
+  unlockSynced,
   unlockVault,
   unseal,
   useVaultOpen,
@@ -31,8 +35,9 @@ import { TitleInput } from "./TitleInput";
 /** One neote with many accounts, behind the PIN. */
 export function PasswordsPage(props: PageProps) {
   const { note } = props;
-  const open = useVaultOpen();
-  const [changingPin, setChangingPin] = useState(false);
+  const open = useVaultOpen(note.content);
+  const { synced, count } = vaultAttrs(note.content);
+  const [sheet, setSheet] = useState<"pin" | "sync" | null>(null);
   const below = useRef<HTMLDivElement>(null);
 
   return (
@@ -41,12 +46,37 @@ export function PasswordsPage(props: PageProps) {
       buttons={
         open && (
           <>
-            <IconButton icon={KeyRound} label="Change PIN" onClick={() => setChangingPin(true)} />
+            {!synced && (
+              <IconButton
+                icon={ShieldCheck}
+                label="Sync to your other devices"
+                onClick={() => setSheet("sync")}
+              />
+            )}
+            <IconButton
+              icon={KeyRound}
+              label="Change PIN"
+              onClick={() => setSheet("pin")}
+            />
             <IconButton icon={Lock} label="Lock now" onClick={lockVault} />
           </>
         )
       }
-      sheet={open && changingPin && <ChangePin key="pin" onClose={() => setChangingPin(false)} />}
+      sheet={
+        open &&
+        sheet &&
+        (sheet === "sync" ? (
+          <StartSyncing key="sync" note={note} onClose={() => setSheet(null)} />
+        ) : synced ? (
+          <ChangeSyncedPin
+            key="pin"
+            note={note}
+            onClose={() => setSheet(null)}
+          />
+        ) : (
+          <ChangePin key="pin" onClose={() => setSheet(null)} />
+        ))
+      }
     >
       <div
         // Reading along counts as using it, so moving the mouse here keeps it open.
@@ -57,14 +87,22 @@ export function PasswordsPage(props: PageProps) {
       >
         <TitleInput
           note={note}
-          onNext={() => below.current?.querySelector<HTMLElement>("input, button")?.focus()}
+          onNext={() =>
+            below.current?.querySelector<HTMLElement>("input, button")?.focus()
+          }
         />
         <p className="flex justify-between gap-3 text-xs font-bold uppercase opacity-75">
-          This device only · Locks after 5 min
-          <span className="shrink-0">{vaultAttrs(note.content).count} saved</span>
+          {synced ? "Synced + PIN" : "This device only"} · Locks after 5 min
+          {!synced && <span className="shrink-0">{count} saved</span>}
         </p>
         <div ref={below} className="mt-3 flex flex-1 flex-col">
-          {open ? <Accounts note={note} /> : <Locked />}
+          {open ? (
+            <Accounts note={note} />
+          ) : synced ? (
+            <LockedSynced note={note} />
+          ) : (
+            <Locked />
+          )}
         </div>
       </div>
     </PageFrame>
@@ -79,10 +117,12 @@ function Locked() {
   if (!hasPin) {
     return (
       <>
-        <h2 className="mb-1 font-display text-lg font-bold">Make a PIN for your passwords</h2>
+        <h2 className="mb-1 font-display text-lg font-bold">
+          Make a PIN for your passwords
+        </h2>
         <p className="mb-3 text-sm">
-          Use 6 or more numbers or letters. Longer is safer. Keep it somewhere safe: without it,
-          nobody can get your passwords back.
+          Use 6 or more numbers or letters. Longer is safer. Keep it somewhere
+          safe: without it, nobody can get your passwords back.
         </p>
         <PinForm
           key="new"
@@ -107,16 +147,23 @@ function Locked() {
         key="unlock"
         fields={["PIN"]}
         submit="Unlock"
-        onSubmit={async ([pin]) => ((await unlockVault(pin)) ? null : "That PIN is not right.")}
+        onSubmit={async ([pin]) =>
+          (await unlockVault(pin)) ? null : "That PIN is not right."
+        }
       >
         {forgot ? (
           <div className="rounded-button border-2 border-ink p-3 text-sm">
             <p>
-              Your PIN cannot be looked up or reset. You can only start over, which{" "}
-              <b>erases every password saved in Neotes</b>. This cannot be undone.
+              Your PIN cannot be looked up or reset. You can only start over,
+              which <b>erases every password saved in Neotes</b>. This cannot be
+              undone.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setForgot(false)} className={`${bigButton} bg-surface`}>
+              <button
+                type="button"
+                onClick={() => setForgot(false)}
+                className={`${bigButton} bg-surface`}
+              >
                 Keep them
               </button>
               <button
@@ -129,12 +176,135 @@ function Locked() {
             </div>
           </div>
         ) : (
-          <button type="button" onClick={() => setForgot(true)} className="self-start text-sm underline">
+          <button
+            type="button"
+            onClick={() => setForgot(true)}
+            className="self-start text-sm underline"
+          >
             Forgot your PIN?
           </button>
         )}
       </PinForm>
     </>
+  );
+}
+
+function LockedSynced({ note }: Pick<PageProps, "note">) {
+  const [forgot, setForgot] = useState(false);
+  return (
+    <>
+      <h2 className="mb-1 flex items-center gap-2 font-display text-lg font-bold">
+        <Lock size={18} strokeWidth={2.4} aria-hidden /> Locked
+      </h2>
+      <p className="mb-3 text-sm">
+        These passwords are synced. Use the PIN you made for them.
+      </p>
+      <PinForm
+        key="unlock-synced"
+        fields={["PIN"]}
+        submit="Unlock"
+        onSubmit={async ([pin]) =>
+          (await unlockSynced(note.content, pin))
+            ? null
+            : "That PIN is not right."
+        }
+      >
+        {forgot ? (
+          <p className="rounded-button border-2 border-ink p-3 text-sm">
+            This PIN cannot be looked up or reset, by anyone. Without it these
+            passwords cannot be opened. If it was changed on another device, use
+            the new one.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setForgot(true)}
+            className="self-start text-sm underline"
+          >
+            Forgot the PIN?
+          </button>
+        )}
+      </PinForm>
+    </>
+  );
+}
+
+/** Turns a "This device only" neote into a synced one, with its own PIN. */
+function StartSyncing({
+  note,
+  onClose,
+}: Pick<PageProps, "note"> & { onClose: () => void }) {
+  return (
+    <Sheet title="Sync these passwords" onClose={onClose}>
+      <SyncedPinNotes />
+      <PinForm
+        fields={["PIN for synced passwords", "Same PIN again"]}
+        submit="Start syncing"
+        onSubmit={async ([pin, again]) => {
+          const problem = syncedPinProblem(pin, again);
+          if (problem) return problem;
+          // Anything still being typed goes in first, sealed the old way, then it is all moved.
+          await saveNow();
+          const accounts = await unseal(
+            (await db.notes.get(note.id))?.content ?? null,
+          );
+          await updateNote(note.id, {
+            content: await makeSynced(accounts, pin),
+            deviceOnly: false,
+          });
+          onClose();
+          return null;
+        }}
+      />
+    </Sheet>
+  );
+}
+
+/** What to know before making a PIN for synced passwords. */
+export function SyncedPinNotes() {
+  return (
+    <ul className="mb-3 list-disc space-y-1 pl-5 text-sm">
+      <li>
+        Your passwords are scrambled with this PIN on this device before they
+        are synced. The PIN is never sent anywhere, so the online copy cannot be
+        read without it.
+      </li>
+      <li>Use 8 or more characters, with both letters and numbers.</li>
+      <li>
+        <b>Nobody can recover a forgotten PIN</b>, not even Neotes. Without it
+        these passwords are gone.
+      </li>
+      <li>Type the same PIN on your other devices to open them there.</li>
+    </ul>
+  );
+}
+
+function ChangeSyncedPin({
+  note,
+  onClose,
+}: Pick<PageProps, "note"> & { onClose: () => void }) {
+  return (
+    <Sheet title="Change PIN" onClose={onClose}>
+      <p className="mb-3 text-sm">
+        This changes the PIN on all your devices. The others will ask for the
+        new one.
+      </p>
+      <PinForm
+        fields={["PIN now", "New PIN", "New PIN again"]}
+        submit="Change PIN"
+        onSubmit={async ([now, pin, again]) => {
+          const problem = syncedPinProblem(pin, again);
+          if (problem) return problem;
+          await saveNow();
+          const content = (await db.notes.get(note.id))?.content ?? null;
+          const next = await changeSyncedPin(content, now, pin);
+          if (!next) return "Your PIN now is not right.";
+          await updateNote(note.id, { content: next });
+          onClose();
+          return null;
+        }}
+      />
+    </Sheet>
   );
 }
 
@@ -165,11 +335,14 @@ function Accounts({ note }: Pick<PageProps, "note">) {
   /** The scrambled text that `accounts` came from, to notice changes made elsewhere. */
   const known = useRef<string | undefined>(undefined);
   const writing = useRef(Promise.resolve());
+  /** Which key to seal with comes from the neote as it is now, which a PIN change replaces. */
+  const latest = useRef(note.content);
+  latest.current = note.content;
 
   const change = useCallback(
     (next: Account[]) => {
       setAccounts(next);
-      const sealing = seal(next);
+      const sealing = seal(next, latest.current);
       // In order, so an older change never lands after a newer one.
       writing.current = writing.current
         .then(async () => {
@@ -187,7 +360,8 @@ function Accounts({ note }: Pick<PageProps, "note">) {
 
   useEffect(() => {
     const { sealed } = vaultAttrs(note.content);
-    if (hasUnsaved(note.id) || (sealed && sealed.data === known.current)) return;
+    if (hasUnsaved(note.id) || (sealed && sealed.data === known.current))
+      return;
     let stale = false;
     unseal(note.content)
       .then((found) => {
@@ -216,7 +390,12 @@ function Accounts({ note }: Pick<PageProps, "note">) {
   }, [message]);
 
   if (unreadable) {
-    return <p>These accounts were saved with an older PIN, so they cannot be opened anymore.</p>;
+    return (
+      <p>
+        These accounts were saved with an older PIN, so they cannot be opened
+        anymore.
+      </p>
+    );
   }
   if (!accounts) return null;
 
@@ -230,7 +409,9 @@ function Accounts({ note }: Pick<PageProps, "note">) {
   const copy = async (what: string, text: string, secret: boolean) => {
     try {
       await (secret ? copySecret(text) : navigator.clipboard.writeText(text));
-      setMessage(`${what} copied.${secret ? ` Cleared in ${CLEAR_AFTER_SECONDS} seconds.` : ""}`);
+      setMessage(
+        `${what} copied.${secret ? ` Cleared in ${CLEAR_AFTER_SECONDS} seconds.` : ""}`,
+      );
     } catch (error) {
       console.error(error);
       setMessage("Could not copy");
@@ -252,7 +433,13 @@ function Accounts({ note }: Pick<PageProps, "note">) {
       >
         <span className="mr-0.5 text-sm font-bold">Add:</span>
         {quickBrands.map(({ name }) => (
-          <button key={name} type="button" title={name} aria-label={`Add ${name}`} onClick={() => add(name)}>
+          <button
+            key={name}
+            type="button"
+            title={name}
+            aria-label={`Add ${name}`}
+            onClick={() => add(name)}
+          >
             <BrandLogo name={name} />
           </button>
         ))}
@@ -286,19 +473,31 @@ function Accounts({ note }: Pick<PageProps, "note">) {
         {message}
       </p>
 
-      {accounts.length === 0 && <p className="text-sm">Tap a logo to add your first account.</p>}
-      {accounts.length > 0 && shown.length === 0 && <p className="text-sm">No accounts match.</p>}
+      {accounts.length === 0 && (
+        <p className="text-sm">Tap a logo to add your first account.</p>
+      )}
+      {accounts.length > 0 && shown.length === 0 && (
+        <p className="text-sm">No accounts match.</p>
+      )}
       <ul>
         {shown.map((account) => (
           <AccountRow
             key={account.id}
             account={account}
             open={account.id === openId}
-            onToggle={() => setOpenId(account.id === openId ? null : account.id)}
-            onChange={(changes) =>
-              change(accounts.map((one) => (one.id === account.id ? { ...one, ...changes } : one)))
+            onToggle={() =>
+              setOpenId(account.id === openId ? null : account.id)
             }
-            onRemove={() => change(accounts.filter((one) => one.id !== account.id))}
+            onChange={(changes) =>
+              change(
+                accounts.map((one) =>
+                  one.id === account.id ? { ...one, ...changes } : one,
+                ),
+              )
+            }
+            onRemove={() =>
+              change(accounts.filter((one) => one.id !== account.id))
+            }
             onCopy={(what, text, secret) => void copy(what, text, secret)}
           />
         ))}

@@ -92,7 +92,7 @@ Done on the laptop in 1.4.0 (2026-12-22): steps 1, 2, 3, 5 and the laptop half o
 2. [x] Ctrl+D lookup on selected words (inside Neotes); offline words filled in later.
 3. [x] Word list screen with tags, sort, learned.
 4. [x] Flashcards and quizzes shared by Word list and Reviewer notes; exam countdown.
-5. [ ] Quick capture box (Ctrl+Alt+Space, `?word`).
+5. [x] Quick capture box (Ctrl+Alt+Space, `?word`). Each capture is its own Note; ?word can be added to Words. Synced + PIN passwords done too (1.7.0); Send to phone dropped at neo's choice.
 
 **Milestone: Version 2.** Notes on laptop and phone, reminders, word lookup, studying.
 
