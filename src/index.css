@@ -379,6 +379,44 @@ input.toggle {
     }
   }
 
+  /* The Reviewer's Highlighter: yellow words, green meanings. */
+  .study-term {
+    border-radius: 3px;
+    background: var(--color-todo);
+    color: var(--color-on-type);
+    box-decoration-break: clone;
+  }
+
+  .study-meaning {
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-reviewer) 70%, transparent);
+    color: var(--color-on-type);
+    box-decoration-break: clone;
+  }
+
+  .study-term.lit,
+  .study-meaning.lit {
+    outline: 2px solid var(--color-ink);
+  }
+
+  .make-card {
+    margin-left: 8px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 999px;
+    background: var(--color-surface);
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+    vertical-align: 1px;
+    cursor: var(--mouse-pointer, pointer);
+  }
+
+  .covered .study-meaning,
+  .study-meaning .covered,
+  .study-meaning.covered {
+    color: transparent;
+  }
+
   .covered {
     border-radius: 4px;
     background: var(--color-reviewer);
@@ -439,4 +477,12 @@ input.toggle {
   ::before {
     animation: none !important;
   }
+}
+
+.highlighting-term .tiptap {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 25l3-7 13-13 4 4-13 13z' fill='%23ffd43b' stroke='%23111' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6 18l4 4' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 3 25, text;
+}
+
+.highlighting-meaning .tiptap {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 25l3-7 13-13 4 4-13 13z' fill='%238ce0b8' stroke='%23111' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6 18l4 4' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 3 25, text;
 }

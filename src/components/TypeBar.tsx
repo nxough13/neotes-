@@ -10,6 +10,7 @@ import { CalendarDays } from "lucide-react";
 import { dayText } from "../lib/dates";
 import { canQuiz, cardsOf, isKnown, loadProgress } from "../lib/study";
 import type { StudyMode } from "./Study";
+import { HighlighterTools } from "./Highlighter";
 
 type Props = {
   note: Note;
@@ -197,6 +198,7 @@ function ReviewerBar({ note, editor, onStudy }: Props) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        <HighlighterTools editor={editor} />
         {onStudy && (
           <>
             <button
@@ -204,8 +206,8 @@ function ReviewerBar({ note, editor, onStudy }: Props) {
               disabled={cards.length === 0}
               title={
                 cards.length === 0
-                  ? "Write lines like: term :: answer"
-                  : `Flashcards for ${cards.length} terms`
+                  ? "Use the Highlighter to mark a word and its meaning first"
+                  : `Flashcards for ${cards.length} words`
               }
               onClick={() => onStudy("flashcards")}
               className={`${button} bg-todo font-bold text-on-type`}
@@ -218,7 +220,7 @@ function ReviewerBar({ note, editor, onStudy }: Props) {
               title={
                 canQuiz(cards)
                   ? "Four choices for each term"
-                  : "A quiz needs at least two terms with different answers"
+                  : "A quiz needs at least two highlighted words with different meanings"
               }
               onClick={() => onStudy("quiz")}
               className={`${button} bg-prompt font-bold text-on-type`}

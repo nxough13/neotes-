@@ -113,6 +113,8 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Word lookup note: English (Free Dictionary) + Tagalog (Wiktionary) meanings with the English, "Did you mean", Ctrl+D lookup inside Neotes; words looked up offline are filled in later
 - [x] Word list with tags, sort, learned flag
 - [x] Flashcards and quizzes for words and Reviewer notes, exam countdown (Design 1: Notebook index cards)
+- [x] Reviewer Highlighter: highlight a word (yellow), then its meaning (green), on mouse release; several meanings per word; "Make this a flashcard?" for lines like "word - meaning"; `::` lines still work
+- [x] Exam dates show in the Planner (all day, opens the Reviewer)
 - [ ] Quick capture box (Ctrl+Alt+Space, `?word` lookup)
 - [ ] Offline spelling underline
 

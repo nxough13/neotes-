@@ -9,10 +9,11 @@ import { ChecklistItem, DoneLast } from "./checklist";
 import { Find, Tags } from "./find";
 import { Reviewer } from "./reviewer";
 import { SectionTab } from "./sectionTab";
+import { FlashcardSuggestions, StudyMeaning, StudyTerm } from "./studyMarks";
 
 const emptyHints: Partial<Record<NoteType, string>> = {
   prompt: "Write your prompt",
-  reviewer: "term :: answer",
+  reviewer: "Write your notes, then use the Highlighter to mark words and their meanings",
 };
 
 /** `focusTitle` runs on Shift+Tab in the first section, `onPlan` on an item's clock button. */
@@ -24,6 +25,8 @@ export function extensionsFor(
   return [
     StarterKit.configure({ link: false, trailingNode: false }),
     Highlight,
+    StudyTerm,
+    StudyMeaning,
     TaskList,
     ChecklistItem.configure({ nested: true, onPlan }),
     Placeholder.configure({
@@ -46,6 +49,6 @@ export function extensionsFor(
     Tags,
     SectionTab.configure({ onBeforeFirst: focusTitle }),
     ...(type === "todo" || type === "grocery" ? [DoneLast] : []),
-    ...(type === "reviewer" ? [Reviewer] : []),
+    ...(type === "reviewer" ? [Reviewer, FlashcardSuggestions] : []),
   ];
 }

@@ -71,7 +71,7 @@ export const templates: Record<Exclude<NoteType, "word" | "password">, Template[
     },
   ],
   reviewer: [
-    { name: "Terms and answers", description: "One line each: term :: answer", content: null },
+    { name: "Terms and answers", description: "Write freely, then highlight words and meanings", content: null },
     {
       name: "By topic",
       description: "Terms grouped under topics",

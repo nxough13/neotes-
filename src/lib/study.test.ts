@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Note } from "./db";
-import { answerCard, canQuiz, cardsOf, makeQuestion, startRound, type Card } from "./study";
+import { answerCard, canQuiz, cardsOf, makeQuestion, startRound, suggestCard, type Card } from "./study";
 import { fromFreeDictionary, fromWiktionary, plainText, wordsDoc, newWord } from "./words";
 
 const page = (...lines: string[]) => ({
@@ -10,11 +10,11 @@ const page = (...lines: string[]) => ({
 const reviewer = (content: object) => ({ id: "r1", type: "reviewer", title: "Bio", content }) as unknown as Note;
 
 const cards: Card[] = [
-  { term: "Mitochondria", answer: "powerhouse of the cell" },
-  { term: "Ribosome", answer: "makes proteins" },
-  { term: "Nucleus", answer: "holds the cell's DNA" },
-  { term: "Chloroplast", answer: "does photosynthesis" },
-  { term: "Cell wall", answer: "gives plant cells shape" },
+  { term: "Mitochondria", answers: ["powerhouse of the cell"] },
+  { term: "Ribosome", answers: ["makes proteins"] },
+  { term: "Nucleus", answers: ["holds the cell's DNA"] },
+  { term: "Chloroplast", answers: ["does photosynthesis"] },
+  { term: "Cell wall", answers: ["gives plant cells shape"] },
 ];
 
 test("reviewer lines and saved words become cards", () => {
@@ -26,7 +26,7 @@ test("reviewer lines and saved words become cards", () => {
     newWord("later", null),
   ];
   const list = { id: "w1", type: "word", title: "Words", content: wordsDoc(words) } as unknown as Note;
-  expect(cardsOf(list)).toEqual([{ term: "kilig", answer: "Giddy feeling" }]);
+  expect(cardsOf(list)).toEqual([{ term: "kilig", answers: ["Giddy feeling"] }]);
   expect(cardsOf(list, { includeLearned: true })).toHaveLength(2);
 });
 
@@ -80,4 +80,59 @@ test("dictionary answers become meanings", () => {
   expect(tagalog).toEqual({ lang: "Tagalog", phonetic: "", part: "noun", meaning: "Sulking; ill humor & pouting", example: "Nagtatampo siya." });
   expect(fromWiktionary({ en: [{ language: "English", definitions: [{ definition: "x" }] }] })).toBeNull();
   expect(plainText("a&#39;b  <b>c</b>")).toBe("a'b c");
+});
+
+const text = (value: string, ...marks: object[]) => ({ type: "text", text: value, marks });
+const term = (card: string) => ({ type: "studyTerm", attrs: { card } });
+const meaning = (card: string, part: string) => ({ type: "studyMeaning", attrs: { card, part } });
+const para = (...content: object[]) => ({ type: "paragraph", content });
+
+test("highlighted words and meanings become cards with every meaning", () => {
+  const content = {
+    type: "doc",
+    content: [
+      para(text("Photo", term("p")), text("synthesis", term("p"), { type: "bold" }), text(" is "), text("how plants make food", meaning("p", "1")), text(".")),
+      para(text("It also "), text("turns light into energy", meaning("p", "2"))),
+      para(text("Osmosis", term("o")), text(" - "), text("water moving", meaning("o", "a"))),
+      para(text("through a membrane", meaning("o", "a"))),
+      para(text("Photosynthesis", term("p")), text(" again, copied")),
+      para(text("Enzyme", term("e")), text(" has no meaning yet")),
+      para(text("Mitosis :: cell division")),
+      para(text("osmosis :: water moving")),
+    ],
+  };
+  expect(cardsOf(reviewer(content))).toEqual([
+    { term: "Photosynthesis", answers: ["how plants make food", "turns light into energy"] },
+    { term: "Osmosis", answers: ["water moving through a membrane", "water moving"] },
+    { term: "Mitosis", answers: ["cell division"] },
+  ]);
+});
+
+test("a quiz never offers another meaning of the same word as a wrong choice", () => {
+  const many: Card[] = [
+    { term: "Photosynthesis", answers: ["how plants make food", "turns light into energy"] },
+    { term: "Osmosis", answers: ["water moving through a membrane"] },
+  ];
+  for (let run = 0; run < 20; run++) {
+    const question = makeQuestion(many[0], many);
+    expect(question.choices).toHaveLength(2);
+    expect(question.choices.filter((choice) => many[0].answers.includes(choice))).toHaveLength(1);
+  }
+  expect(canQuiz([many[0]])).toBe(false);
+  expect(canQuiz(many)).toBe(true);
+});
+
+test("lines that look like a word and its meaning are suggested", () => {
+  const pick = (line: string) => {
+    const found = suggestCard(line);
+    return found && [line.slice(found.termFrom, found.termTo), line.slice(found.meaningFrom, found.meaningTo)];
+  };
+  expect(pick("Photosynthesis - how plants make food")).toEqual(["Photosynthesis", "how plants make food"]);
+  expect(pick("Photosynthesis is how plants make food.")).toEqual(["Photosynthesis", "how plants make food"]);
+  expect(pick("  Cell wall: gives plant cells their shape;")).toEqual(["Cell wall", "gives plant cells their shape"]);
+  expect(pick("Mitochondria — powerhouse of the cell")).toEqual(["Mitochondria", "powerhouse of the cell"]);
+  expect(pick("The teacher said that the exam is on Friday")).toBeNull();
+  expect(pick("Mitosis :: cell division")).toBeNull();
+  expect(pick("Meeting at 10:30 tomorrow")).toBeNull();
+  expect(pick("Just a normal sentence.")).toBeNull();
 });

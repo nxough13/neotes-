@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, CalendarDays, Cloud, CloudAlert, CloudOff, Layers2, Maximize2, Minimize2, Moon, Search, Settings, Sun, X } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Cloud,
+  CloudAlert,
+  CloudOff,
+  Layers2,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Search,
+  Settings,
+  Sun,
+  X,
+} from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
@@ -20,7 +34,8 @@ import { WebsitesPage } from "./components/WebsitesPage";
 import { saveNow } from "./lib/autosave";
 import { useCloud } from "./lib/cloud";
 import { createNote, db, updateNote, type Note } from "./lib/db";
-import { countPairs, countTasks, countWords, toText } from "./lib/noteText";
+import { countTasks, countWords, toText } from "./lib/noteText";
+import { cardsOf } from "./lib/study";
 import { useOpenNotes } from "./lib/openNotes";
 import { usePanel } from "./lib/panel";
 import { findTasks } from "./lib/planner";
@@ -39,7 +54,8 @@ import { ReminderCards } from "./components/ReminderCards";
 
 const UNDO_MS = 10_000;
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function summary({ type, content }: Note): string {
   if (type === "todo" || type === "grocery") {
@@ -53,7 +69,8 @@ function summary({ type, content }: Note): string {
     const count = scheduleIn(content).lessons.length;
     return `${count} ${count === 1 ? "class" : "classes"}`;
   }
-  if (type === "reviewer") return plural(countPairs(content), "term");
+  if (type === "reviewer")
+    return plural(cardsOf({ type, content } as Note).length, "flashcard");
   if (type === "prompt") {
     const { length } = toText(content);
     // About four characters per token is the usual rule of thumb for English.
@@ -65,7 +82,9 @@ function summary({ type, content }: Note): string {
 /** The other version of a note that was changed on two devices at once. */
 const rivalOf = (note: Note, notes: Note[]) =>
   notes.find(
-    (other) => !other.deletedAt && (other.id === note.conflictOf || other.conflictOf === note.id),
+    (other) =>
+      !other.deletedAt &&
+      (other.id === note.conflictOf || other.conflictOf === note.id),
   );
 
 export default function App() {
@@ -78,9 +97,15 @@ function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
   const look = useLook();
   const cloud = useCloud();
-  const cloudText = cloud.enabled ? syncStatusText[cloud.status] : "Sync is off";
+  const cloudText = cloud.enabled
+    ? syncStatusText[cloud.status]
+    : "Sync is off";
   const CloudIcon =
-    !cloud.enabled || cloud.status === "offline" ? CloudOff : cloud.status === "error" ? CloudAlert : Cloud;
+    !cloud.enabled || cloud.status === "offline"
+      ? CloudOff
+      : cloud.status === "error"
+        ? CloudAlert
+        : Cloud;
   const open = useOpenNotes(notes);
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
@@ -107,7 +132,9 @@ function Neotes({ notes }: { notes: Note[] }) {
     if (activeId) markOpened([activeId]).catch(console.error);
   }, [activeId]);
 
-  const [sheet, setSheet] = useState<"new" | "search" | "settings" | "lookup" | null>(null);
+  const [sheet, setSheet] = useState<
+    "new" | "search" | "settings" | "lookup" | null
+  >(null);
   /** The words selected when Ctrl+D was pressed. */
   const [lookupStart, setLookupStart] = useState("");
   const [trashed, setTrashed] = useState<Note | null>(null);
@@ -133,7 +160,10 @@ function Neotes({ notes }: { notes: Note[] }) {
   const position = tabs.findIndex((note) => note.id === active?.id);
   const lastPosition = useRef(position);
   const slideFrom = position >= lastPosition.current ? 32 : -32;
-  const switchedTab = position >= 0 && lastPosition.current >= 0 && position !== lastPosition.current;
+  const switchedTab =
+    position >= 0 &&
+    lastPosition.current >= 0 &&
+    position !== lastPosition.current;
   useEffect(() => {
     lastPosition.current = position;
   }, [position]);
@@ -178,22 +208,30 @@ function Neotes({ notes }: { notes: Note[] }) {
         if (key === "tab" && tabs.length > 0) {
           const step = event.shiftKey ? -1 : 1;
           const start = position < 0 && step < 0 ? 0 : position;
-          return () => openNote(tabs[(start + step + tabs.length) % tabs.length].id);
+          return () =>
+            openNote(tabs[(start + step + tabs.length) % tabs.length].id);
         }
         if (event.shiftKey) return;
         if (key === "n") return () => setSheet("new");
-        if (key === "k" || (key === "f" && (planning || !active))) return () => setSheet("search");
+        if (key === "k" || (key === "f" && (planning || !active)))
+          return () => setSheet("search");
         if (key === "p") return openPlanner;
         if (key === "d")
           return () => {
             // A short selection is a word to look up; a long one is not.
             const selected = window.getSelection()?.toString().trim() ?? "";
-            setLookupStart(selected.length <= 40 ? selected.split(/\s+/).slice(0, 3).join(" ") : "");
+            setLookupStart(
+              selected.length <= 40
+                ? selected.split(/\s+/).slice(0, 3).join(" ")
+                : "",
+            );
             setSheet("lookup");
           };
         if (key === ",") return () => setSheet("settings");
         if (key === "e") return resize;
-        if (key === "w") return () => (planning ? setPlanning(false) : active && closeTab(active.id));
+        if (key === "w")
+          return () =>
+            planning ? setPlanning(false) : active && closeTab(active.id);
       };
       const action = run();
       if (!action) return;
@@ -207,7 +245,9 @@ function Neotes({ notes }: { notes: Note[] }) {
 
   const openFromHome = useStable(openNote);
   // The first one ends up in front.
-  const openAll = useStable((ids: string[]) => [...ids].reverse().forEach(openNote));
+  const openAll = useStable((ids: string[]) =>
+    [...ids].reverse().forEach(openNote),
+  );
   const showPlanner = useStable(openPlanner);
   const showNew = useCallback(() => setSheet("new"), []);
 
@@ -234,13 +274,23 @@ function Neotes({ notes }: { notes: Note[] }) {
           data-tauri-drag-region
           className="flex shrink-0 grabbable items-center gap-2 border-b-2 border-ink px-4 py-3"
         >
-          {(active || planning) && !panel.expanded && <IconButton icon={ArrowLeft} label="All neotes" onClick={goHome} />}
+          {(active || planning) && !panel.expanded && (
+            <IconButton icon={ArrowLeft} label="All neotes" onClick={goHome} />
+          )}
           <h1 className="pointer-events-none mr-auto font-display text-2xl font-bold tracking-tight">
             neotes<span className="text-accent">.</span>
           </h1>
-          <IconButton icon={Search} label="Search all neotes (Ctrl+K)" onClick={() => setSheet("search")} />
+          <IconButton
+            icon={Search}
+            label="Search all neotes (Ctrl+K)"
+            onClick={() => setSheet("search")}
+          />
           {panel.expanded && !planning && (
-            <IconButton icon={CalendarDays} label="Planner (Ctrl+P)" onClick={openPlanner} />
+            <IconButton
+              icon={CalendarDays}
+              label="Planner (Ctrl+P)"
+              onClick={openPlanner}
+            />
           )}
           <IconButton
             icon={Layers2}
@@ -265,18 +315,35 @@ function Neotes({ notes }: { notes: Note[] }) {
             {(panel.expanded || (!active && !planning)) && (
               <section
                 aria-label="Neotes"
-                className={panel.expanded ? "w-80 shrink-0 border-r-2 border-ink" : "min-w-0 flex-1"}
+                className={
+                  panel.expanded
+                    ? "w-80 shrink-0 border-r-2 border-ink"
+                    : "min-w-0 flex-1"
+                }
               >
                 {home}
               </section>
             )}
             {planning ? (
               <section aria-label="Planner" className="min-w-0 flex-1">
-                <Planner tasks={tasks} notes={notes} now={now} onOpenNote={openNote} />
+                <Planner
+                  tasks={tasks}
+                  notes={notes}
+                  now={now}
+                  onOpenNote={openNote}
+                />
               </section>
             ) : active ? (
-              <section aria-label="Open neote" className="flex min-w-0 flex-1 flex-col">
-                <Tabs tabs={tabs} activeId={active.id} onOpen={openNote} onClose={closeTab} />
+              <section
+                aria-label="Open neote"
+                className="flex min-w-0 flex-1 flex-col"
+              >
+                <Tabs
+                  tabs={tabs}
+                  activeId={active.id}
+                  onOpen={openNote}
+                  onClose={closeTab}
+                />
                 <motion.div
                   key={active.id}
                   initial={switchedTab ? { x: slideFrom } : false}
@@ -296,8 +363,13 @@ function Neotes({ notes }: { notes: Note[] }) {
               </section>
             ) : (
               panel.expanded && (
-                <section aria-label="Open neote" className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14">
-                  <p className="leading-8">Open a neote, or press + to write one.</p>
+                <section
+                  aria-label="Open neote"
+                  className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14"
+                >
+                  <p className="leading-8">
+                    Open a neote, or press + to write one.
+                  </p>
                 </section>
               )
             )}
@@ -335,7 +407,14 @@ function Neotes({ notes }: { notes: Note[] }) {
             />
           )}
           {sheet === "settings" && (
-            <SettingsSheet look={look} floating={panel.floating} onToggleFloating={panel.toggleFloating} corner={panel.corner} onDock={panel.dock} onClose={closeSheet} />
+            <SettingsSheet
+              look={look}
+              floating={panel.floating}
+              onToggleFloating={panel.toggleFloating}
+              corner={panel.corner}
+              onDock={panel.dock}
+              onClose={closeSheet}
+            />
           )}
         </AnimatePresence>
 
@@ -354,11 +433,15 @@ function Neotes({ notes }: { notes: Note[] }) {
               exit={{ y: 24, opacity: 0 }}
               className="absolute bottom-16 left-4 flex max-w-58 items-center gap-3 rounded-button border-2 border-ink bg-surface py-1.5 pr-1.5 pl-3 text-sm shadow-button"
             >
-              <span className="truncate">{trashed.title || "Untitled"} moved to Trash</span>
+              <span className="truncate">
+                {trashed.title || "Untitled"} moved to Trash
+              </span>
               <button
                 type="button"
                 onClick={() => {
-                  void updateNote(trashed.id, { deletedAt: null }).then(() => openNote(trashed.id));
+                  void updateNote(trashed.id, { deletedAt: null }).then(() =>
+                    openNote(trashed.id),
+                  );
                   setTrashed(null);
                 }}
                 className="h-9 shrink-0 rounded-button border-2 border-ink bg-todo px-3 font-bold text-on-type"
@@ -379,7 +462,8 @@ function Neotes({ notes }: { notes: Note[] }) {
           <span className="ml-auto text-right">
             {panel.blockedHotkeys.length > 0
               ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
-              : (panel.expanded || !active) && "Ctrl+Alt+Q shows or hides Neotes"}
+              : (panel.expanded || !active) &&
+                "Ctrl+Alt+Q shows or hides Neotes"}
           </span>
           <div className="flex shrink-0">
             {cloud.email && (
@@ -404,7 +488,11 @@ function Neotes({ notes }: { notes: Note[] }) {
               title={look.dark ? "Switch to light" : "Switch to dark"}
               className="grid size-9 place-items-center rounded-button"
             >
-              {look.dark ? <Sun size={18} strokeWidth={2.4} /> : <Moon size={18} strokeWidth={2.4} />}
+              {look.dark ? (
+                <Sun size={18} strokeWidth={2.4} />
+              ) : (
+                <Moon size={18} strokeWidth={2.4} />
+              )}
             </button>
             <button
               type="button"

@@ -287,7 +287,7 @@ function Flashcards({
           type="button"
           aria-label={
             flipped
-              ? `${card.term}: ${card.answer}. Tap to see the term`
+              ? `${card.term}: ${card.answers.join("; ")}. Tap to see the term`
               : `${card.term}. Tap to see the answer`
           }
           onClick={() => setFlipped(!flipped)}
@@ -312,9 +312,17 @@ function Flashcards({
                   <span className="text-[13px] font-bold text-[#6a5f3a]">
                     {card.term}
                   </span>
-                  <span className="font-display text-2xl leading-tight font-bold wrap-anywhere">
-                    {card.answer}
-                  </span>
+                  {card.answers.length === 1 ? (
+                    <span className="font-display text-2xl leading-tight font-bold wrap-anywhere">
+                      {card.answers[0]}
+                    </span>
+                  ) : (
+                    <ul className="flex list-disc flex-col gap-1 pl-6 text-left font-display text-lg leading-snug font-bold wrap-anywhere">
+                      {card.answers.map((answer) => (
+                        <li key={answer}>{answer}</li>
+                      ))}
+                    </ul>
+                  )}
                 </>
               ) : (
                 <>
@@ -380,8 +388,10 @@ function Quiz({
   const questions = useMemo(
     () =>
       shuffle(cards)
-        .slice(0, MAX_QUESTIONS)
-        .map((card) => makeQuestion(card, all)),
+        .map((card) => makeQuestion(card, all))
+        // A word whose meanings are the only answers there are has nothing to choose between.
+        .filter((question) => question.choices.length > 1)
+        .slice(0, MAX_QUESTIONS),
     [cards, all],
   );
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -469,7 +479,7 @@ function Quiz({
                     <p className="text-sm font-bold">{one.card.term}</p>
                     <p className="mt-0.5 text-xs">
                       <span className="font-bold underline decoration-reviewer decoration-[3px]">
-                        {one.card.answer}
+                        {one.choices[one.right]}
                       </span>
                       {" · "}
                       <span className="line-through opacity-65">
