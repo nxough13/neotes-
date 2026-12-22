@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { placeNear, type Anchor } from "../lib/place";
 import { createPortal } from "react-dom";
 import { Highlighter as MarkerIcon, Plus, Sparkles } from "lucide-react";
 import { useEditorState, type Editor } from "@tiptap/react";
@@ -22,8 +23,8 @@ type Menu = {
   kind: "term" | "meaning";
   card: string;
   part: string | null;
-  left: number;
-  top: number;
+  /** The highlight on screen: the menu goes below it, or above when there is no room. */
+  anchor: Anchor;
 };
 
 const button =
@@ -40,6 +41,8 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
   const [last, setLast] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
+  const menuBox = useRef<HTMLDivElement>(null);
+  const hintBox = useRef<HTMLDivElement>(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
@@ -203,11 +206,14 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
           kind: hit.kind,
           card: hit.card,
           part: hit.part,
-          left:
-            start.top === end.top
-              ? start.left
-              : view.dom.getBoundingClientRect().left,
-          top: end.bottom + 6,
+          anchor: {
+            left:
+              start.top === end.top
+                ? start.left
+                : view.dom.getBoundingClientRect().left,
+            top: start.top,
+            bottom: end.bottom,
+          },
         });
       }, 0);
     dom.addEventListener("mouseup", onUp);
@@ -237,6 +243,33 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
       editor.off("update", close);
     };
   }, [editor, menu]);
+
+  // Pop-ups stay inside the window: above the word when there is no room below, and inside both side edges.
+  useLayoutEffect(() => {
+    const box = menuBox.current;
+    if (!menu || !box) return;
+    box.style.maxHeight = "";
+    const spot = placeNear(menu.anchor, {
+      width: box.offsetWidth,
+      height: box.offsetHeight,
+    });
+    Object.assign(box.style, {
+      left: `${spot.left}px`,
+      top: `${spot.top}px`,
+      maxHeight: `${spot.maxHeight}px`,
+      visibility: "visible",
+    });
+  }, [menu]);
+  useLayoutEffect(() => {
+    const box = hintBox.current;
+    if (!mouse || !box) return;
+    const spot = placeNear(
+      { left: mouse.x + 18, top: mouse.y - 4, bottom: mouse.y + 12 },
+      { width: box.offsetWidth, height: box.offsetHeight },
+    );
+    box.style.left = `${spot.left}px`;
+    box.style.top = `${spot.top}px`;
+  });
 
   const meaningsOf = (card: string) =>
     highlightsIn(editor.state.doc).filter(
@@ -299,7 +332,8 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
         createPortal(
           <div
             aria-hidden
-            className={`pointer-events-none fixed z-50 rounded-chip border-2 border-ink px-2 py-0.5 text-xs font-bold whitespace-nowrap text-on-type ${mode.step === "term" ? "bg-todo" : "bg-reviewer"}`}
+            ref={hintBox}
+            className={`pointer-events-none fixed z-50 max-w-[calc(100vw-16px)] truncate rounded-chip border-2 border-ink px-2 py-0.5 text-xs font-bold text-on-type ${mode.step === "term" ? "bg-todo" : "bg-reviewer"}`}
             style={{ left: mouse.x + 18, top: mouse.y + 18 }}
           >
             {hint}
@@ -312,10 +346,13 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
           <div
             data-highlight-menu
             role="menu"
-            className="fixed z-50 flex w-56 flex-col gap-1 rounded-button border-2 border-ink bg-surface p-1.5 text-sm text-ink lift-high"
+            ref={menuBox}
+            className="fixed z-50 flex w-56 max-w-[calc(100vw-16px)] flex-col gap-1 overflow-y-auto rounded-button border-2 border-ink bg-surface p-1.5 text-sm text-ink lift-high"
+            // Placed once its size is known (see the layout effect).
             style={{
-              left: Math.min(menu.left, window.innerWidth - 236),
-              top: menu.top,
+              left: menu.anchor.left,
+              top: menu.anchor.bottom + 6,
+              visibility: "hidden",
             }}
           >
             <p className="px-1.5 pt-0.5 text-xs font-bold">

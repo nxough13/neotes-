@@ -55,7 +55,7 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
     <div ref={root} className="relative">
       <IconButton icon={Ellipsis} label="More" pressed={open} onClick={() => setOpen(!open)} />
       {open && (
-        <div className="absolute top-11 right-0 z-10 w-64 rounded-tile border-2 border-ink bg-surface p-2 shadow-button">
+        <div className="absolute top-11 right-0 z-10 max-h-[calc(100vh-7rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-tile border-2 border-ink bg-surface p-2 shadow-button">
           <div role="group" aria-label="Color" className="grid grid-cols-4 gap-1.5 p-1 pb-2">
             {(Object.keys(noteColors) as NoteColor[]).map((color) => (
               <button
