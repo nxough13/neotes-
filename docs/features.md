@@ -107,7 +107,8 @@ A small, always-available notepad that sits in the lower-right corner of the Win
 - [x] Planner: Day view (row of days on top, hour rows with full colored blocks, No time yet tray, drag to schedule), Week view, Month view (calendar grid with dots + day list)
 - [x] Classes from Schedule neotes shown in the Planner as dashed blocks behind to-dos, with a switch to hide them
 - [x] Today strip on home (mini timeline of today, and the next class)
-- [ ] Reminders: natural language ("tomorrow 6pm"), picker, repeats, snooze, Today view, missed reminders
+- [x] Reminders on the laptop: natural language ("tomorrow 6pm", "every monday 8am"), picker, remind before, repeats (day, weekday, week, month), snooze, missed reminders, Windows notifications with Done / Snooze / Open cards in the app (Windows toasts from Tauri have no buttons on desktop), Today view = Planner Day + Today strip
+- [ ] Reminders on the phone (web push), with the phone app
 - [ ] Schedule from a photo of a class list (AI, free tier)
 - [ ] Word lookup note: English + Tagalog meanings, translation, "Did you mean", Ctrl+D lookup anywhere
 - [ ] Word list with tags, sort, learned flag

@@ -13,6 +13,8 @@ const DONE_DELAY_MS = 350;
 
 let dragging = false;
 
+const BELL =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 const CLOCK =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
@@ -49,6 +51,33 @@ export const ChecklistItem = TaskItem.extend<TaskItemOptions & { onPlan: (pos: n
         parseHTML: (element: HTMLElement) => Number(element.getAttribute("data-minutes")) || null,
         renderHTML: (attributes: { minutes?: number | null }) =>
           attributes.minutes ? { "data-minutes": attributes.minutes } : {},
+      },
+      /** Minutes before `due` to remind. Null is no reminder. */
+      remind: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute("data-remind");
+          return value === null ? null : Number(value);
+        },
+        renderHTML: (attributes: { remind?: number | null }) =>
+          attributes.remind === null || attributes.remind === undefined ? {} : { "data-remind": attributes.remind },
+      },
+      /** daily, weekdays, weekly or monthly. */
+      repeat: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-repeat"),
+        renderHTML: (attributes: { repeat?: string | null }) =>
+          attributes.repeat ? { "data-repeat": attributes.repeat } : {},
+      },
+      /** A snoozed reminder goes off again at this time. */
+      snooze: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-snooze"),
+        renderHTML: (attributes: { snooze?: string | null }) =>
+          attributes.snooze ? { "data-snooze": attributes.snooze } : {},
       },
     };
   },
@@ -97,14 +126,21 @@ export const ChecklistItem = TaskItem.extend<TaskItemOptions & { onPlan: (pos: n
       plan.type = "button";
       plan.className = "plan";
       plan.contentEditable = "false";
-      const showPlan = (due: string | null) => {
-        plan.innerHTML = CLOCK;
+      const showPlan = ({ due, remind, repeat }: { due?: string | null; remind?: number | null; repeat?: string | null }) => {
+        const reminds = Boolean(due) && remind !== null && remind !== undefined;
+        plan.innerHTML = reminds ? BELL : CLOCK;
         plan.append(due ? dueText(due) : "");
+        if (due && repeat) plan.append(" ↻");
         plan.classList.toggle("planned", Boolean(due));
-        plan.title = due ? "Change the time" : "Plan a time";
-        plan.setAttribute("aria-label", due ? `Planned: ${dueText(due)}` : "Plan a time");
+        plan.title = due ? "Change the time or reminder" : "Plan a time or reminder";
+        plan.setAttribute(
+          "aria-label",
+          due
+            ? `Planned: ${dueText(due)}${reminds ? ", with a reminder" : ""}${repeat ? ", repeats" : ""}`
+            : "Plan a time or reminder",
+        );
       };
-      showPlan(props.node.attrs.due);
+      showPlan(props.node.attrs);
       plan.addEventListener("click", () => {
         const pos = getPos();
         if (pos !== undefined) this.options.onPlan(pos);
@@ -121,7 +157,7 @@ export const ChecklistItem = TaskItem.extend<TaskItemOptions & { onPlan: (pos: n
           if (!view.update?.(node, decorations, innerDecorations)) return false;
           const next = node.attrs.quantity ?? "";
           if (quantity.value !== next) quantity.value = next;
-          showPlan(node.attrs.due);
+          showPlan(node.attrs);
           return true;
         },
         // The editor must not treat typing in the quantity box as typing in the note.

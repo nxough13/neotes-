@@ -3,6 +3,15 @@ import { saveNow } from "./autosave";
 import { parseDue } from "./dates";
 import { createNote, db, updateNote, type Note } from "./db";
 import { inlineText } from "./noteText";
+import { nextDue, type Repeat } from "./reminders";
+import { dayKey } from "./dates";
+
+/** The attributes that move a done repeating to-do to its next day. */
+export const rollForward = (due: string, repeat: Repeat) => ({
+  due: nextDue(due, repeat, dayKey(new Date())),
+  checked: false,
+  snooze: null,
+});
 
 export const DEFAULT_MINUTES = 60;
 
@@ -18,9 +27,20 @@ export type Task = {
   /** Minutes from midnight. Null means some time that day. */
   start: number | null;
   minutes: number;
+  /** Minutes before the time, or null for no reminder. */
+  remind: number | null;
+  repeat: Repeat | null;
+  snooze: string | null;
 };
 
-export type TaskPlan = { checked?: boolean; due?: string | null; minutes?: number };
+export type TaskPlan = {
+  checked?: boolean;
+  due?: string | null;
+  minutes?: number;
+  remind?: number | null;
+  repeat?: Repeat | null;
+  snooze?: string | null;
+};
 
 /** Everything planned, plus open to-dos that have no day yet. */
 export function findTasks(notes: Note[]): Task[] {
@@ -30,7 +50,7 @@ export function findTasks(notes: Note[]): Task[] {
     const tasks: Task[] = [];
     const visit = (node: JSONContent, path: number[]) => {
       if (node.type === "taskItem") {
-        const { due, checked, minutes } = node.attrs ?? {};
+        const { due, checked, minutes, remind, repeat, snooze } = node.attrs ?? {};
         const text = node.content?.[0] ? inlineText(node.content[0]).trim() : "";
         if (text && (due || (note.type === "todo" && !checked))) {
           tasks.push({
@@ -40,6 +60,9 @@ export function findTasks(notes: Note[]): Task[] {
             checked: Boolean(checked),
             ...(due ? parseDue(due) : { day: null, start: null }),
             minutes: minutes ?? DEFAULT_MINUTES,
+            remind: due && typeof remind === "number" ? remind : null,
+            repeat: due ? (repeat ?? null) : null,
+            snooze: snooze ?? null,
           });
         }
       }
@@ -67,6 +90,12 @@ export async function editTask(task: Task, plan: TaskPlan) {
     const item = list.content?.[task.path.at(-1)!];
     if (item?.type !== "taskItem" || inlineText(item.content?.[0] ?? {}).trim() !== task.text) return;
     item.attrs = { ...item.attrs, ...plan };
+    // A repeating to-do that is done comes back, unticked, on its next day.
+    if (plan.checked && item.attrs.repeat && item.attrs.due) {
+      item.attrs = { ...item.attrs, ...rollForward(item.attrs.due, item.attrs.repeat) };
+    }
+    // A new time or a new reminder starts fresh.
+    if ("due" in plan || "remind" in plan) item.attrs.snooze = plan.snooze ?? null;
     if ("checked" in plan && (note.type === "todo" || note.type === "grocery")) {
       // Ticked items go last, as they do on the page.
       list.content!.sort((a, b) => Number(a.attrs?.checked ?? false) - Number(b.attrs?.checked ?? false));
@@ -78,11 +107,16 @@ export async function editTask(task: Task, plan: TaskPlan) {
 const PLANNER_TITLE = "Planner";
 
 /** To-dos made in the planner go in a to-do neote called Planner. */
-export async function addTask(text: string, due: string, minutes: number) {
+export async function addTask(
+  text: string,
+  due: string,
+  minutes: number,
+  extra: { remind: number | null; repeat: Repeat | null } = { remind: null, repeat: null },
+) {
   await saveNow();
   const item: JSONContent = {
     type: "taskItem",
-    attrs: { checked: false, due, minutes },
+    attrs: { checked: false, due, minutes, ...extra },
     content: [{ type: "paragraph", content: [{ type: "text", text }] }],
   };
   const home = await db.notes

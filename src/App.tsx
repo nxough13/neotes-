@@ -30,6 +30,9 @@ import { vaultAttrs } from "./lib/vault";
 import { websitesIn } from "./lib/websites";
 import { scheduleIn } from "./lib/schedule";
 import { useClassAlerts } from "./lib/classAlerts";
+import { useReminders } from "./lib/useReminders";
+import { ringing } from "./lib/reminders";
+import { ReminderCards } from "./components/ReminderCards";
 
 const UNDO_MS = 10_000;
 
@@ -80,6 +83,8 @@ function Neotes({ notes }: { notes: Note[] }) {
   const now = useNow();
   useClassAlerts(notes);
   const tasks = useMemo(() => findTasks(notes), [notes]);
+  useReminders(tasks);
+  const ringingNow = useMemo(() => ringing(tasks, now), [tasks, now]);
   const openNote = (id: string) => {
     setPlanning(false);
     open.openNote(id);
@@ -310,6 +315,10 @@ function Neotes({ notes }: { notes: Note[] }) {
         </AnimatePresence>
 
         <ModeHint floating={panel.floating} loaded={panel.loaded} />
+
+        {sheet === null && ringingNow.length > 0 && (
+          <ReminderCards ringing={ringingNow} now={now} onOpenNote={openNote} />
+        )}
 
         <AnimatePresence>
           {trashed && (

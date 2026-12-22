@@ -103,6 +103,19 @@ test("the planner leaves a neote alone that changed in between", async () => {
   expect(noteLines((await db.notes.get(id))!.content).some((line) => line.checked)).toBe(false);
 });
 
+test("a done repeating to-do comes back on its next day, and snoozes clear on a new time", async () => {
+  await addTask("Water plants", "2020-01-06T08:00", 30, { remind: 10, repeat: "weekly" });
+  const find = async () => findTasks(await allNotes())[0];
+  await editTask(await find(), { snooze: "2020-01-06T08:30" });
+  expect((await find()).snooze).toBe("2020-01-06T08:30");
+  await editTask(await find(), { checked: true });
+  const after = await find();
+  // Still a Monday at 8, after today, not ticked, not snoozed.
+  expect(after).toMatchObject({ checked: false, start: 480, remind: 10, repeat: "weekly", snooze: null });
+  expect(after.day! > new Date().toISOString().slice(0, 10)).toBe(true);
+  expect(new Date(`${after.day}T12:00`).getDay()).toBe(1);
+});
+
 test("to-dos made in the planner share one neote", async () => {
   await addTask("Call mom", "2026-12-22T14:00", 30);
   await addTask("Buy rice", "2026-12-23", 60);

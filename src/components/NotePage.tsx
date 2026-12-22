@@ -12,7 +12,7 @@ import { FindBar } from "./FindBar";
 import { FormatBar } from "./FormatBar";
 import { IconButton } from "./IconButton";
 import { PageFrame, type PageProps } from "./PageFrame";
-import { PlanSheet } from "./PlanSheet";
+import { PlanSheet, type Reminding } from "./PlanSheet";
 import { TitleInput } from "./TitleInput";
 import { TypeBar } from "./TypeBar";
 
@@ -82,10 +82,13 @@ export function NotePage(props: PageProps) {
     editor.view.focus();
   };
 
-  const plan = (due: string | null, minutes: number) => {
+  const plan = (due: string | null, minutes: number, _text: string, extra: Reminding) => {
     const tr = editor.state.tr;
     tr.setNodeAttribute(planning!, "due", due);
     tr.setNodeAttribute(planning!, "minutes", due && minutes);
+    tr.setNodeAttribute(planning!, "remind", due ? extra.remind : null);
+    tr.setNodeAttribute(planning!, "repeat", due ? extra.repeat : null);
+    tr.setNodeAttribute(planning!, "snooze", null);
     editor.view.dispatch(tr);
     setPlanning(null);
   };
@@ -129,6 +132,8 @@ export function NotePage(props: PageProps) {
             text={inlineText(planned.firstChild?.toJSON() ?? {})}
             due={planned.attrs.due}
             minutes={planned.attrs.minutes}
+            remind={planned.attrs.remind}
+            repeat={planned.attrs.repeat}
             onSave={plan}
             onClose={() => setPlanning(null)}
           />

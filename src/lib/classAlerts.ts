@@ -27,7 +27,8 @@ export function alertText(one: ClassTime, now: Date) {
   };
 }
 
-async function show(title: string, body: string) {
+/** A Windows notification, or a browser one in the test page. */
+export async function notify(title: string, body: string) {
   if (isTauri()) {
     let allowed = await isPermissionGranted();
     if (!allowed) allowed = (await requestPermission()) === "granted";
@@ -52,7 +53,7 @@ export function useClassAlerts(notes: Note[]) {
       for (const one of due) {
         sent.add(sessionKey(one));
         const { title, body } = alertText(one, now);
-        show(title, body).catch(console.error);
+        notify(title, body).catch(console.error);
       }
       localStorage.setItem(SENT_KEY, JSON.stringify({ day: today, keys: [...sent] }));
     };

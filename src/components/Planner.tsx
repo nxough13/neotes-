@@ -216,15 +216,17 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
             text={sheet.task?.text ?? null}
             due={sheet.due}
             minutes={sheet.task?.minutes ?? null}
+            remind={sheet.task?.remind}
+            repeat={sheet.task?.repeat}
             onOpenNote={
               sheet.task ? () => onOpenNote(sheet.task!.note.id) : undefined
             }
             onClose={() => setSheet(null)}
-            onSave={(due, minutes, text) => {
+            onSave={(due, minutes, text, extra) => {
               setSheet(null);
               const saving = sheet.task
-                ? editTask(sheet.task, { due, minutes })
-                : addTask(text, due!, minutes);
+                ? editTask(sheet.task, { due, minutes, ...extra })
+                : addTask(text, due!, minutes, extra);
               saving.catch(console.error);
             }}
           />

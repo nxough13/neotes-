@@ -83,6 +83,8 @@ Rough pace assumes part-time evenings and weekends; adjust freely.
 4. Laptop: Tauri notifications. Phone: web push via a free Supabase Edge Function.
 5. Today view and missed reminders.
 
+Done on the laptop in 1.4.0 (2026-12-22): steps 1, 2, 3, 5 and the laptop half of 4. Done and Snooze sit on a card inside Neotes, because Windows notifications from Tauri have no buttons on desktop. Phone push comes with Phase 6.
+
 ## Phase 8: word lookup and study (2 weeks)
 1. Word lookup note type: English from the Free Dictionary API, Tagalog from a bundled word list; detect the language; "Did you mean".
 2. Ctrl+D lookup on selected words; offline words filled in later.
