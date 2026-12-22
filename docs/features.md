@@ -163,3 +163,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Backup and restore in Settings. "Back up now" saves one file with every neote (Quick capture, archived, Trash); passwords stay locked with their PIN. On the laptop it asks where to save (Documents\\Neotes backups by default); on the phone it goes to Downloads.
 - "Restore from a file" shows what will happen first, then brings back missing neotes. Neotes that changed since stay as they are, and the backup version is added with "(from backup)". Quick capture gets back missing lines. Restored neotes count as new changes, so sync sends them, even ones deleted for good. Restored Trash items get another 30 days.
 - The laptop makes a backup every day in Documents\\Neotes backups and keeps the last 7.
+
+## 1.12.0 (2026-12-23)
+
+- Your own templates: "Save as template" in a neote's ••• menu (not Passwords, Words or Schedule). Saved templates show under "+" in their type, below the built-in ones, as "Your templates". The pencil button opens one to edit, rename (its title) or delete (Trash button). Templates sync and are in backups, and are never in the neotes list, search, Planner or reminders. A neote made from one starts with its title and page, to-dos unticked and no times or reminders.

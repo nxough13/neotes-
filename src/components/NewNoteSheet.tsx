@@ -9,6 +9,9 @@ import { NewSchedule } from "./NewSchedule";
 import { wordsDoc, WORDS_TITLE } from "../lib/words";
 import { scheduleDoc } from "../lib/schedule";
 import { Sheet } from "./Sheet";
+import { Pencil } from "lucide-react";
+import type { Note } from "../lib/db";
+import { startFrom, templatesOf } from "../lib/userTemplates";
 
 type TemplateType = keyof typeof templates;
 type NewType = TemplateType | "password" | "word";
@@ -33,10 +36,18 @@ export type NewNote = Pick<Template, "title" | "content"> & {
 type Props = {
   onCreate: (type: NoteType, start: NewNote) => void;
   onClose: () => void;
+  /** Every neote, for the templates the person saved. */
+  notes: Note[];
+  onEditTemplate: (id: string) => void;
 };
 
 /** The "+" flow: pick a type, then a template. */
-export function NewNoteSheet({ onCreate, onClose }: Props) {
+export function NewNoteSheet({
+  onCreate,
+  onClose,
+  notes,
+  onEditTemplate,
+}: Props) {
   const [type, setType] = useState<NewType | null>(null);
   const reduced = useReducedMotion();
 
@@ -46,7 +57,8 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
     if (
       type !== "password" &&
       type !== "schedule" &&
-      templates[type].length === 1
+      templates[type].length === 1 &&
+      templatesOf(notes, type).length === 0
     )
       onCreate(type, templates[type][0]);
     else setType(type);
@@ -88,35 +100,72 @@ export function NewNoteSheet({ onCreate, onClose }: Props) {
           }
         />
       ) : type && type !== "word" ? (
-        <ul key={type} className="grid grid-cols-2 gap-3">
-          {templates[type].map((template, index) => (
-            <motion.li
-              key={template.name}
-              initial={{ transform: "translateX(48px)", opacity: 0 }}
-              animate={{ transform: "translateX(0px)", opacity: 1 }}
-              transition={
-                reduced
-                  ? { duration: 0 }
-                  : { delay: index * 0.04, duration: 0.2 }
-              }
-            >
-              <button
-                type="button"
-                autoFocus={index === 0}
-                onClick={() => onCreate(type, template)}
-                className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
+        <>
+          <ul key={type} className="grid grid-cols-2 gap-3">
+            {templates[type].map((template, index) => (
+              <motion.li
+                key={template.name}
+                initial={{ transform: "translateX(48px)", opacity: 0 }}
+                animate={{ transform: "translateX(0px)", opacity: 1 }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { delay: index * 0.04, duration: 0.2 }
+                }
               >
-                <Preview content={template.content} />
-                <span className="mt-2 font-display leading-tight font-bold">
-                  {template.name}
-                </span>
-                <span className="text-sm leading-snug">
-                  {template.description}
-                </span>
-              </button>
-            </motion.li>
-          ))}
-        </ul>
+                <button
+                  type="button"
+                  autoFocus={index === 0}
+                  onClick={() => onCreate(type, template)}
+                  className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
+                >
+                  <Preview content={template.content} />
+                  <span className="mt-2 font-display leading-tight font-bold">
+                    {template.name}
+                  </span>
+                  <span className="text-sm leading-snug">
+                    {template.description}
+                  </span>
+                </button>
+              </motion.li>
+            ))}
+          </ul>
+          {templatesOf(notes, type).length > 0 && (
+            <>
+              <h3 className="mt-4 mb-2 font-display font-bold">
+                Your templates
+              </h3>
+              <ul className="grid grid-cols-2 gap-3">
+                {templatesOf(notes, type).map((template) => (
+                  <li key={template.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => onCreate(type, startFrom(template))}
+                      className={`flex size-full flex-col tile rounded-tile border-2 border-ink p-2.5 text-left text-on-type ${noteTypes[type].color}`}
+                    >
+                      <Preview content={template.content} />
+                      <span className="mt-2 pr-8 font-display leading-tight font-bold break-words">
+                        {template.title || "Untitled template"}
+                      </span>
+                      <span className="text-sm leading-snug">
+                        Your template
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Edit, rename or delete ${template.title || "this template"}`}
+                      title="Edit, rename or delete"
+                      onClick={() => onEditTemplate(template.id)}
+                      className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank text-on-type"
+                    >
+                      <Pencil size={14} strokeWidth={2.6} aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
       ) : (
         <ul className="grid grid-cols-2 gap-3">
           {newTypes.map((option, index) => (

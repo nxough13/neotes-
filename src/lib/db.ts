@@ -26,6 +26,8 @@ export type Note = {
   deletedAt: number | null;
   /** Set while the note is archived: off the home screen, still in search. */
   archivedAt?: number | null;
+  /** A template the person saved: offered under "+", never listed with the neotes. */
+  template?: boolean;
 };
 
 /** The built-in Quick capture page. It is a note underneath, so it syncs, but it is never listed. */
@@ -39,7 +41,8 @@ export const syncableId = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 /** In use: not in the Trash and not archived. Archived neotes' reminders, classes and exams rest too. */
-export const isLive = (note: Note) => !note.deletedAt && !note.archivedAt;
+export const isLive = (note: Note) =>
+  !note.deletedAt && !note.archivedAt && !note.template;
 
 /** An older copy of a note, for its history. */
 export type NoteVersion = {

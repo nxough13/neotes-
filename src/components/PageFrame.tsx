@@ -14,6 +14,7 @@ import { noteTypes } from "../lib/noteTypes";
 import { HistorySheet } from "./HistorySheet";
 import { IconButton } from "./IconButton";
 import { MoreMenu } from "./MoreMenu";
+import { saveAsTemplate, templatable } from "../lib/userTemplates";
 
 const statusText = {
   saved: "Saved",
@@ -141,6 +142,18 @@ export function PageFrame({
               note={note}
               onConvert={onConvert}
               onHistory={() => void saveNow().then(() => setShowHistory(true))}
+              onSaveTemplate={
+                templatable(note)
+                  ? () =>
+                      void saveNow()
+                        .then(() => db.notes.get(note.id))
+                        .then((latest) => saveAsTemplate(latest ?? note))
+                        .then(() =>
+                          setMessage("Saved as a template. Find it under +"),
+                        )
+                        .catch(() => setMessage("Could not save the template"))
+                  : undefined
+              }
               // A file would hold the passwords for anyone to read.
               onExport={
                 note.type === "password"
@@ -149,6 +162,13 @@ export function PageFrame({
               }
             />
           </div>
+          {note.template && (
+            <div className="mb-3 rounded-button border-2 border-ink bg-paper p-2.5 text-sm">
+              Your template. New neotes made from it under + start like this,
+              with to-dos unticked and no reminders. Changing it here does not
+              change neotes already made from it.
+            </div>
+          )}
           {note.archivedAt && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-button border-2 border-ink bg-paper p-2.5 text-sm">
               <span className="mr-auto">

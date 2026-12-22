@@ -129,15 +129,20 @@ function Neotes({ notes }: { notes: Note[] }) {
         ? CloudAlert
         : Cloud;
   // The Quick capture page has its own button, and is never listed with the neotes.
-  const listed = useMemo(
+  const openable = useMemo(
     () => notes.filter((note) => note.id !== QUICK_ID),
     [notes],
+  );
+  // Saved templates open in tabs to be edited, but are offered under "+", not listed.
+  const listed = useMemo(
+    () => openable.filter((note) => !note.template),
+    [openable],
   );
   const quickNote = notes.find((note) => note.id === QUICK_ID);
   useEffect(() => {
     if (notes.some(strayCapture)) gatherCaptures().catch(console.error);
   }, [notes]);
-  const open = useOpenNotes(listed);
+  const open = useOpenNotes(openable);
   const { tabs, active, closeTab } = open;
   const [planning, setPlanning] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -464,6 +469,11 @@ function Neotes({ notes }: { notes: Note[] }) {
         <AnimatePresence>
           {sheet === "new" && (
             <NewNoteSheet
+              notes={notes}
+              onEditTemplate={(id) => {
+                setSheet(null);
+                openNote(id);
+              }}
               onClose={closeSheet}
               onCreate={(type, template) => {
                 setSheet(null);
@@ -483,7 +493,7 @@ function Neotes({ notes }: { notes: Note[] }) {
           )}
           {sheet === "search" && (
             <SearchSheet
-              notes={notes}
+              notes={notes.filter((note) => !note.template)}
               onClose={closeSheet}
               onOpen={(id) => {
                 setSheet(null);

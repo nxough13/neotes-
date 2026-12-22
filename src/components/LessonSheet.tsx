@@ -3,11 +3,26 @@ import { AlertTriangle, Check } from "lucide-react";
 import { clockText, parseDue, timeText } from "../lib/dates";
 import type { Note } from "../lib/db";
 import { noteColors, type NoteColor } from "../lib/noteTypes";
-import { clashes, shortName, weekdayNames, wordsFor, type Lesson, type Schedule, type Weekday } from "../lib/schedule";
+import {
+  clashes,
+  shortName,
+  weekdayNames,
+  wordsFor,
+  type Lesson,
+  type Schedule,
+  type Weekday,
+} from "../lib/schedule";
 import { Sheet } from "./Sheet";
 import { bigButton, textField } from "./styles";
 
-export const lessonColors: NoteColor[] = ["green", "blue", "coral", "lilac", "yellow", "pink"];
+export const lessonColors: NoteColor[] = [
+  "green",
+  "blue",
+  "coral",
+  "lilac",
+  "yellow",
+  "pink",
+];
 const modes = ["Face to face", "Online"];
 
 type Props = {
@@ -24,19 +39,38 @@ type Props = {
 const toMinutes = (clock: string) => parseDue(`2000-01-01T${clock}`).start ?? 0;
 
 /** Adds or changes a class. */
-export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onRemove, onClose }: Props) {
+export function LessonSheet({
+  schedule,
+  lesson: start,
+  isNew,
+  notes,
+  onSave,
+  onRemove,
+  onClose,
+}: Props) {
   const words = wordsFor(schedule);
   const [lesson, setLesson] = useState(start);
   const [customMode, setCustomMode] = useState(!modes.includes(start.mode));
   const [removing, setRemoving] = useState(false);
-  const change = (changes: Partial<Lesson>) => setLesson({ ...lesson, ...changes });
+  const change = (changes: Partial<Lesson>) =>
+    setLesson({ ...lesson, ...changes });
 
   const found = clashes(schedule, lesson);
   const backwards = lesson.end <= lesson.start;
   const ready = lesson.subject.trim() && lesson.days.length > 0 && !backwards;
-  const linkable = notes.filter((note) => !note.deletedAt && note.type !== "schedule" && note.type !== "password");
+  const linkable = notes.filter(
+    (note) =>
+      !note.deletedAt &&
+      !note.template &&
+      note.type !== "schedule" &&
+      note.type !== "password",
+  );
 
-  const text = (label: string, key: "subject" | "room" | "teacher" | "short", hint?: string) => (
+  const text = (
+    label: string,
+    key: "subject" | "room" | "teacher" | "short",
+    hint?: string,
+  ) => (
     <label className="min-w-0 font-medium">
       {label} {hint && <span className="font-normal">{hint}</span>}
       <input
@@ -45,7 +79,11 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
         autoFocus={key === "subject" && isNew}
         value={lesson[key]}
         maxLength={key === "short" ? 6 : undefined}
-        placeholder={key === "short" ? shortName({ short: "", subject: lesson.subject }) || "BIO" : undefined}
+        placeholder={
+          key === "short"
+            ? shortName({ short: "", subject: lesson.subject }) || "BIO"
+            : undefined
+        }
         onChange={(event) => change({ [key]: event.target.value })}
         className={`${textField} mt-1 w-full`}
       />
@@ -56,12 +94,20 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
     `h-9 min-w-11 rounded-full border-2 border-ink px-3 text-sm font-bold ${on ? "bg-ink text-surface" : "bg-surface"}`;
 
   return (
-    <Sheet title={isNew ? `Add ${words.thing}` : `Edit ${words.thing}`} onClose={onClose}>
+    <Sheet
+      title={isNew ? `Add ${words.thing}` : `Edit ${words.thing}`}
+      onClose={onClose}
+    >
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) onSave({ ...lesson, subject: lesson.subject.trim(), mode: lesson.mode.trim() });
+          if (ready)
+            onSave({
+              ...lesson,
+              subject: lesson.subject.trim(),
+              mode: lesson.mode.trim(),
+            });
         }}
       >
         <div className="grid grid-cols-[1fr_6rem] gap-3">
@@ -70,7 +116,9 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 font-medium">Days <span className="font-normal">(repeats every week)</span></legend>
+          <legend className="mb-1.5 font-medium">
+            Days <span className="font-normal">(repeats every week)</span>
+          </legend>
           <div className="flex flex-wrap gap-1.5">
             {weekdayNames.map((name, index) => {
               const day = index as Weekday;
@@ -81,7 +129,11 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
                   type="button"
                   aria-pressed={on}
                   onClick={() =>
-                    change({ days: on ? lesson.days.filter((one) => one !== day) : [...lesson.days, day].sort() })
+                    change({
+                      days: on
+                        ? lesson.days.filter((one) => one !== day)
+                        : [...lesson.days, day].sort(),
+                    })
                   }
                   className={chip(on)}
                 >
@@ -103,7 +155,13 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
                 if (!event.target.value) return;
                 const next = toMinutes(event.target.value);
                 // The class keeps its length when it moves.
-                change({ start: next, end: Math.min(next + (lesson.end - lesson.start), 24 * 60 - 1) });
+                change({
+                  start: next,
+                  end: Math.min(
+                    next + (lesson.end - lesson.start),
+                    24 * 60 - 1,
+                  ),
+                });
               }}
               className={`${textField} mt-1 w-full`}
             />
@@ -114,7 +172,10 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
               type="time"
               required
               value={clockText(lesson.end)}
-              onChange={(event) => event.target.value && change({ end: toMinutes(event.target.value) })}
+              onChange={(event) =>
+                event.target.value &&
+                change({ end: toMinutes(event.target.value) })
+              }
               className={`${textField} mt-1 w-full`}
             />
           </label>
@@ -184,10 +245,14 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
                 aria-pressed={lesson.color === color}
                 onClick={() => change({ color })}
                 className={`grid size-9 place-items-center rounded-full border-2 border-ink text-on-type ${noteColors[color]} ${
-                  lesson.color === color ? "outline-2 outline-offset-2 outline-ink" : ""
+                  lesson.color === color
+                    ? "outline-2 outline-offset-2 outline-ink"
+                    : ""
                 }`}
               >
-                {lesson.color === color && <Check size={16} strokeWidth={3} aria-hidden />}
+                {lesson.color === color && (
+                  <Check size={16} strokeWidth={3} aria-hidden />
+                )}
               </button>
             ))}
           </div>
@@ -195,11 +260,17 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
 
         {linkable.length > 0 && (
           <label className="font-medium">
-            Linked neotes <span className="font-normal">(like a reviewer for this subject)</span>
+            Linked neotes{" "}
+            <span className="font-normal">
+              (like a reviewer for this subject)
+            </span>
             <select
               value=""
               onChange={(event) =>
-                event.target.value && change({ links: [...new Set([...lesson.links, event.target.value])] })
+                event.target.value &&
+                change({
+                  links: [...new Set([...lesson.links, event.target.value])],
+                })
               }
               className={`${textField} mt-1 w-full`}
             >
@@ -219,10 +290,16 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
                     <button
                       type="button"
                       title="Unlink"
-                      onClick={() => change({ links: lesson.links.filter((one) => one !== id) })}
+                      onClick={() =>
+                        change({
+                          links: lesson.links.filter((one) => one !== id),
+                        })
+                      }
                       className="h-8 rounded-full border-2 border-ink px-2.5 text-xs font-bold"
                     >
-                      {notes.find((note) => note.id === id)?.title || "Untitled"} ×
+                      {notes.find((note) => note.id === id)?.title ||
+                        "Untitled"}{" "}
+                      ×
                     </button>
                   </li>
                 ))}
@@ -232,8 +309,16 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
         )}
 
         {found.length > 0 && (
-          <p role="status" className="flex gap-2 rounded-button border-2 border-accent bg-accent/15 p-2.5 text-sm">
-            <AlertTriangle size={18} strokeWidth={2.4} aria-hidden className="shrink-0 text-accent" />
+          <p
+            role="status"
+            className="flex gap-2 rounded-button border-2 border-accent bg-accent/15 p-2.5 text-sm"
+          >
+            <AlertTriangle
+              size={18}
+              strokeWidth={2.4}
+              aria-hidden
+              className="shrink-0 text-accent"
+            />
             <span>
               Overlaps{" "}
               {found
@@ -243,31 +328,46 @@ export function LessonSheet({ schedule, lesson: start, isNew, notes, onSave, onR
                     `${other.subject} on ${weekdayNames[day]}, ${timeText(other.start)} to ${timeText(other.end)}`,
                 )
                 .join(", and ")}
-              {found.length > 2 && `, and ${found.length - 2} more`}. Save anyway or change the time.
+              {found.length > 2 && `, and ${found.length - 2} more`}. Save
+              anyway or change the time.
             </span>
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={!ready} className={`${bigButton} bg-accent text-on-type`}>
+          <button
+            type="submit"
+            disabled={!ready}
+            className={`${bigButton} bg-accent text-on-type`}
+          >
             Save {words.thing}
           </button>
           {!isNew &&
             (removing ? (
               <>
                 <span className="text-sm">Remove it from every week?</span>
-                <button type="button" onClick={onRemove} className={`${bigButton} bg-surface`}>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className={`${bigButton} bg-surface`}
+                >
                   Remove
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setRemoving(true)} className={`${bigButton} bg-surface`}>
+              <button
+                type="button"
+                onClick={() => setRemoving(true)}
+                className={`${bigButton} bg-surface`}
+              >
                 Remove {words.thing}
               </button>
             ))}
           {!ready && !backwards && (
             <span className="text-sm">
-              {lesson.subject.trim() ? "Pick at least one day." : `Write the ${words.subject.toLowerCase()} first.`}
+              {lesson.subject.trim()
+                ? "Pick at least one day."
+                : `Write the ${words.subject.toLowerCase()} first.`}
             </span>
           )}
         </div>

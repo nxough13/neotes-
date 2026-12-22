@@ -201,6 +201,7 @@ const mergedFields = [
   "examDate",
   "deletedAt",
   "archivedAt",
+  "template",
   "conflictOf",
 ] as const;
 

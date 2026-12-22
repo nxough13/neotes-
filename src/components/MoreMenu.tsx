@@ -8,6 +8,7 @@ import {
   Ellipsis,
   FileText,
   History,
+  LayoutTemplate,
   ListChecks,
   type LucideIcon,
 } from "lucide-react";
@@ -26,9 +27,17 @@ type Props = {
   onConvert?: () => void;
   onHistory: () => void;
   onExport?: (extension: "txt" | "md") => void;
+  /** Only for kinds that can be templates. */
+  onSaveTemplate?: () => void;
 };
 
-export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
+export function MoreMenu({
+  note,
+  onConvert,
+  onHistory,
+  onExport,
+  onSaveTemplate,
+}: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const muted = useMuted(note.id);
@@ -114,17 +123,21 @@ export function MoreMenu({ note, onConvert, onHistory, onExport }: Props) {
               onConvert &&
               item(ListChecks, "Turn into checklist", onConvert)}
             {item(History, "Neote history", onHistory)}
-            {note.archivedAt
-              ? item(
-                  ArchiveRestore,
-                  "Unarchive",
-                  () => void updateNote(note.id, { archivedAt: null }),
-                )
-              : item(
-                  Archive,
-                  "Archive",
-                  () => void updateNote(note.id, { archivedAt: Date.now() }),
-                )}
+            {onSaveTemplate &&
+              item(LayoutTemplate, "Save as template", onSaveTemplate)}
+            {note.template
+              ? null
+              : note.archivedAt
+                ? item(
+                    ArchiveRestore,
+                    "Unarchive",
+                    () => void updateNote(note.id, { archivedAt: null }),
+                  )
+                : item(
+                    Archive,
+                    "Archive",
+                    () => void updateNote(note.id, { archivedAt: Date.now() }),
+                  )}
             {muted &&
               item(
                 Bell,
