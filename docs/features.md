@@ -148,3 +148,8 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Fixed sync failing since 1.9.0: the Quick capture page had an id the online table refuses. It now has a proper id, and the old page moves over on its own. Captures from both devices are combined.
 - One neote that cannot be saved online no longer stops the others from syncing.
 - The quick capture box has a handle at the top to drag it, and opens where it was left (or in the middle if that spot is off screen).
+
+## 1.10.0 (2026-12-22)
+
+- Phone notifications: Settings, "Notifications on this phone", Turn on. To-do reminders and class alerts (30 minutes before) come even when Neotes is closed, up to a minute late. Archived neotes stay quiet.
+- How: after each sync, the laptop and phone send the next two weeks of alerts (time, to-do or class text, neote name) to the Cloudflare worker (worker/index.ts), kept in a free D1 database. A once-a-minute job sends what is due with Web Push. The private push key is a Cloudflare secret (VAPID_PRIVATE).

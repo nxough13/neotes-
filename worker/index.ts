@@ -1,0 +1,208 @@
+/**
+ * The phone app's server part, on Cloudflare next to the app's files. It keeps the phones that
+ * want notifications and the reminders and class alerts coming up, and sends each one on time
+ * with Web Push, so the phone shows it even when Neotes is closed.
+ *
+ * What is kept here: each alert's time and its text (the to-do or class, and the neote's name),
+ * and each phone's push address. Nothing else from the neotes.
+ */
+import { pushRequest } from "./webpush";
+
+type D1Result<T> = { results: T[] };
+type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+  all<T>(): Promise<D1Result<T>>;
+  run(): Promise<unknown>;
+};
+type D1 = {
+  prepare(query: string): D1Statement;
+  batch(statements: D1Statement[]): Promise<unknown>;
+};
+type Env = {
+  DB: D1;
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  VAPID_PRIVATE: string;
+  SUPABASE_URL: string;
+  SUPABASE_KEY: string;
+};
+
+/** An alert as the app sends it: `key` stays the same for the same reminder at the same time. */
+type Alert = { key: string; at: number; title: string; body: string };
+type Subscription = { endpoint: string; p256dh: string; auth: string };
+
+const ORIGINS = [
+  "https://neotes.neotes.workers.dev",
+  "http://tauri.localhost",
+  "tauri://localhost",
+  "http://localhost:1420",
+];
+const MOST_ALERTS = 500;
+/** Alerts are a minute late at most; ones far past their time (the server was down) are dropped. */
+const LATE_MS = 15 * 60_000;
+
+const cors = (request: Request) => {
+  const origin = request.headers.get("Origin") ?? "";
+  return ORIGINS.includes(origin)
+    ? {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, PUT, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Max-Age": "86400",
+        Vary: "Origin",
+      }
+    : {};
+};
+
+/** The signed-in person, checked with Supabase, which made the sign-in token. */
+async function personOf(request: Request, env: Env): Promise<string | null> {
+  const token = request.headers.get("Authorization");
+  if (!token?.startsWith("Bearer ")) return null;
+  const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { Authorization: token, apikey: env.SUPABASE_KEY },
+  });
+  if (!response.ok) return null;
+  const user = (await response.json()) as { id?: string };
+  return typeof user.id === "string" ? user.id : null;
+}
+
+const text = (value: unknown, longest: number) =>
+  typeof value === "string" ? value.slice(0, longest) : "";
+
+async function api(request: Request, env: Env, path: string) {
+  const person = await personOf(request, env);
+  if (!person) return new Response("Sign in first", { status: 401 });
+  const input = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  if (!input) return new Response("Bad request", { status: 400 });
+
+  if (path === "/api/subscribe" && request.method === "POST") {
+    const keys = (input.keys ?? {}) as Record<string, unknown>;
+    const endpoint = text(input.endpoint, 1000);
+    if (!endpoint.startsWith("https://") || !keys.p256dh || !keys.auth)
+      return new Response("Bad subscription", { status: 400 });
+    await env.DB.prepare(
+      "INSERT INTO subscriptions (endpoint, user_id, p256dh, auth, created) VALUES (?, ?, ?, ?, ?) " +
+        "ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth",
+    )
+      .bind(
+        endpoint,
+        person,
+        text(keys.p256dh, 200),
+        text(keys.auth, 100),
+        Date.now(),
+      )
+      .run();
+    return new Response(null, { status: 204 });
+  }
+
+  if (path === "/api/unsubscribe" && request.method === "POST") {
+    await env.DB.prepare(
+      "DELETE FROM subscriptions WHERE endpoint = ? AND user_id = ?",
+    )
+      .bind(text(input.endpoint, 1000), person)
+      .run();
+    return new Response(null, { status: 204 });
+  }
+
+  if (path === "/api/alerts" && request.method === "PUT") {
+    const alerts = (Array.isArray(input.alerts) ? input.alerts : [])
+      .slice(0, MOST_ALERTS)
+      .filter(
+        (one): one is Alert =>
+          typeof one?.key === "string" && Number.isFinite(one?.at),
+      );
+    // The whole list of alerts still to come replaces the old one. Sent ones stay sent.
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM alerts WHERE user_id = ? AND sent = 0").bind(
+        person,
+      ),
+      ...alerts.map((one) =>
+        env.DB.prepare(
+          "INSERT OR IGNORE INTO alerts (user_id, key, at, title, body, sent) VALUES (?, ?, ?, ?, ?, 0)",
+        ).bind(
+          person,
+          text(one.key, 300),
+          Math.round(one.at),
+          text(one.title, 200),
+          text(one.body, 300),
+        ),
+      ),
+    ]);
+    return new Response(null, { status: 204 });
+  }
+  return new Response("Not found", { status: 404 });
+}
+
+/** Sends what is due, once a minute. */
+async function sendDue(env: Env) {
+  const now = Date.now();
+  const { results: due } = await env.DB.prepare(
+    "SELECT user_id, key, title, body FROM alerts WHERE sent = 0 AND at <= ? AND at > ? ORDER BY at LIMIT 40",
+  )
+    .bind(now, now - LATE_MS)
+    .all<{ user_id: string; key: string; title: string; body: string }>();
+  const phones = new Map<string, Subscription[]>();
+  for (const alert of due) {
+    if (!phones.has(alert.user_id))
+      phones.set(
+        alert.user_id,
+        (
+          await env.DB.prepare(
+            "SELECT endpoint, p256dh, auth FROM subscriptions WHERE user_id = ?",
+          )
+            .bind(alert.user_id)
+            .all<Subscription>()
+        ).results,
+      );
+    // Marked first, so a failure never sends the same alert twice.
+    await env.DB.prepare(
+      "UPDATE alerts SET sent = 1 WHERE user_id = ? AND key = ?",
+    )
+      .bind(alert.user_id, alert.key)
+      .run();
+    for (const phone of phones.get(alert.user_id)!) {
+      try {
+        const { url, init } = await pushRequest(
+          phone,
+          { title: alert.title, body: alert.body, tag: alert.key },
+          JSON.parse(env.VAPID_PRIVATE),
+          "https://neotes.neotes.workers.dev",
+        );
+        const response = await fetch(url, init);
+        // The phone turned notifications off, or Neotes was removed from it.
+        if (response.status === 404 || response.status === 410)
+          await env.DB.prepare("DELETE FROM subscriptions WHERE endpoint = ?")
+            .bind(phone.endpoint)
+            .run();
+      } catch (error) {
+        console.error("Could not send", error);
+      }
+    }
+  }
+  // Old alerts are of no use.
+  await env.DB.prepare("DELETE FROM alerts WHERE at < ?")
+    .bind(now - 2 * 86_400_000)
+    .run();
+}
+
+export default {
+  async fetch(request: Request, env: Env) {
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (request.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: cors(request) });
+    const response = await api(request, env, pathname).catch((error) => {
+      console.error(error);
+      return new Response("Something went wrong", { status: 500 });
+    });
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(cors(request)))
+      headers.set(name, value);
+    return new Response(response.body, { status: response.status, headers });
+  },
+  async scheduled(_event: unknown, env: Env) {
+    await sendDue(env);
+  },
+};

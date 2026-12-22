@@ -5,6 +5,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { liveQuery } from "dexie";
 import { SUPABASE_KEY, SUPABASE_URL } from "./cloudConfig";
 import { db, type Note } from "./db";
+import { sendAlerts } from "./push";
 import { sync, type Remote, type Row } from "./sync";
 
 const ENABLED_KEY = "neotes-sync";
@@ -113,6 +114,12 @@ export async function syncNow() {
     const lastSynced = Date.now();
     localStorage.setItem(LAST_KEY, String(lastSynced));
     set({ status: "synced", problem: null, lastSynced });
+    // Reminders for phones. A problem here never makes the sync look failed.
+    const { user, access_token } = session;
+    void db.notes
+      .toArray()
+      .then((notes) => sendAlerts(notes, user.id, access_token))
+      .catch((error) => console.error("Could not send alerts", error));
   } catch (error) {
     // Notes are safe on this device, and the next sync picks up where this one stopped.
     console.error("Could not sync", error);
@@ -170,6 +177,9 @@ export function startCloud() {
   });
   setInterval(() => syncSoon(0), CHECK_EVERY_MS);
 }
+
+/** The sign-in token, for the alert server. Null when signed out. */
+export const signInToken = () => session?.access_token ?? null;
 
 export function setPendingEmail(email: string | null) {
   if (email) localStorage.setItem(PENDING_KEY, email);

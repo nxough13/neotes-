@@ -48,6 +48,8 @@ export default defineConfig(() => ({
         navigateFallback: "/index.html",
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
+        // Shows reminders sent while Neotes is closed.
+        importScripts: ["push-sw.js"],
       },
     }),
   ],

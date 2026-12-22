@@ -1,11 +1,28 @@
-// The phone app on Cloudflare: only the built files in dist, no server code.
-// Put online with: npm run deploy:web (after npx wrangler login, once).
+// The phone app on Cloudflare: the built files in dist, plus worker/index.ts, which sends
+// reminders and class alerts to phones. Put online with: npm run deploy:web (after npx wrangler login, once).
 {
   "name": "neotes",
   "compatibility_date": "2026-12-01",
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Every address opens the app, which then shows the right screen.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Once a minute, to send what is due.
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "neotes",
+      "database_id": "e11f74b9-2ce8-42c8-b59a-d1568e267730"
+    }
+  ],
+  // Public values. The private push key is a secret: npx wrangler secret put VAPID_PRIVATE
+  "vars": {
+    "SUPABASE_URL": "https://usqjtqpseplssnjuobos.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_S7xCxcF4nUcPCC2p0dE2qQ_ysOrBNNL"
   }
 }
