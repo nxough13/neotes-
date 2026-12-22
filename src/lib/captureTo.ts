@@ -5,6 +5,7 @@ import {
   db,
   deleteForever,
   isLive,
+  OLD_QUICK_ID,
   QUICK_ID,
   updateNote,
   type Note,
@@ -22,6 +23,15 @@ export const capturable = (note: Note) =>
 
 /** Makes the Quick capture page if this device has none yet. Left untouched, it is not sent online. */
 export async function ensureQuick() {
+  // The page as 1.9.0 kept it moves over whole, with what was marked as added.
+  const old = await db.notes.get(OLD_QUICK_ID);
+  if (old && !(await db.notes.get(QUICK_ID))) {
+    await createNote("note", { id: QUICK_ID, title: QUICK_TITLE }).catch(
+      () => {},
+    );
+    await updateNote(QUICK_ID, { content: old.content });
+    await deleteForever([OLD_QUICK_ID]);
+  }
   if (!(await db.notes.get(QUICK_ID)))
     await createNote("note", { id: QUICK_ID, title: QUICK_TITLE }).catch(
       () => {},
@@ -98,9 +108,17 @@ export const strayCapture = (note: Note) =>
   note.id !== QUICK_ID &&
   !note.deletedAt &&
   (note.conflictOf === QUICK_ID ||
+    note.conflictOf === OLD_QUICK_ID ||
+    note.id === OLD_QUICK_ID ||
     (note.type === "note" &&
       !note.conflictOf &&
       note.title.trim().toLowerCase() === QUICK_TITLE.toLowerCase()));
+
+/** Copies of the page itself, rather than neotes someone made. */
+const fromClash = (note: Note) =>
+  note.id === OLD_QUICK_ID ||
+  note.conflictOf === QUICK_ID ||
+  note.conflictOf === OLD_QUICK_ID;
 
 let gathering = false;
 
@@ -127,13 +145,11 @@ export async function gatherCaptures() {
       if (content !== page.content) await updateNote(QUICK_ID, { content });
       const now = Date.now();
       for (const stray of strays)
-        if (stray.conflictOf !== QUICK_ID)
+        if (!fromClash(stray))
           await updateNote(stray.id, { deletedAt: now, archivedAt: null });
     });
     // Copies from a clash were never anyone's neote.
-    await deleteForever(
-      strays.filter((n) => n.conflictOf === QUICK_ID).map((n) => n.id),
-    );
+    await deleteForever(strays.filter(fromClash).map((n) => n.id));
   } finally {
     gathering = false;
   }

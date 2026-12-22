@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, GripHorizontal, Search } from "lucide-react";
 import "../lib/theme";
 import { useLiveQuery } from "dexie-react-hooks";
 import { QUICK_TITLE } from "../lib/capture";
@@ -96,6 +96,19 @@ export function QuickCapture() {
   return (
     <div className="flex h-screen flex-col p-3">
       <div className="flex max-h-full flex-col overflow-hidden rounded-tile border-2 border-ink bg-surface shadow-button">
+        {/* Drag here to move the box out of the way. */}
+        <div
+          data-tauri-drag-region
+          title="Drag to move"
+          className="flex h-5 shrink-0 grabbable items-center justify-center border-b-2 border-ink/20"
+        >
+          <GripHorizontal
+            size={16}
+            strokeWidth={2.4}
+            aria-hidden
+            className="pointer-events-none opacity-60"
+          />
+        </div>
         <form
           className="flex items-start gap-2 p-3"
           onSubmit={(event) => {

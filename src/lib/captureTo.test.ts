@@ -46,3 +46,14 @@ test("old Quick capture neotes, archived too, move into the page once", async ()
   expect((await db.notes.get(old))!.deletedAt).toBeTruthy();
   expect(await db.notes.get(clash)).toBeUndefined();
 });
+
+test("the page 1.9.0 kept moves to its new id whole, marks and all", async () => {
+  const { OLD_QUICK_ID } = await import("./db");
+  await createNote("note", { id: OLD_QUICK_ID, title: "Quick capture" });
+  const content = listOf("Buy milk", "Pay rent");
+  await updateNote(OLD_QUICK_ID, { content });
+  await gatherCaptures();
+  expect(await db.notes.get(OLD_QUICK_ID)).toBeUndefined();
+  expect((await db.notes.get(QUICK_ID))!.content).toEqual(content);
+  expect(await db.notes.count()).toBe(1);
+});

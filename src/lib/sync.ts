@@ -1,5 +1,5 @@
 import { hasUnsaved, saveNow } from "./autosave";
-import { db, isUntouched, keepVersion, type Note } from "./db";
+import { db, isUntouched, keepVersion, syncableId, type Note } from "./db";
 import { findTags } from "./noteText";
 import { same } from "./same";
 
@@ -57,18 +57,28 @@ async function push(remote: Remote) {
     (await db.synced.toArray()).map((entry) => [entry.id, entry]),
   );
   const notes = await db.notes.toArray();
+  // One neote that cannot be saved does not hold up the rest. The first problem is reported after.
+  let problem: unknown = null;
+  const trySend = async (id: string) => {
+    try {
+      await send(remote, id);
+    } catch (error) {
+      problem ??= error;
+    }
+  };
   for (const note of notes) {
-    if (note.deviceOnly) continue;
+    if (note.deviceOnly || !syncableId(note.id)) continue;
     const entry = known.get(note.id);
     if (entry ? entry.base?.updatedAt !== note.updatedAt : !isUntouched(note)) {
-      await send(remote, note.id);
+      await trySend(note.id);
     }
   }
 
   const here = new Set(notes.map((note) => note.id));
   for (const id of known.keys()) {
-    if (!here.has(id)) await send(remote, id);
+    if (!here.has(id)) await trySend(id);
   }
+  if (problem) throw problem;
 }
 
 /** Sends a note as it is now. A note that is gone here is deleted online too. */

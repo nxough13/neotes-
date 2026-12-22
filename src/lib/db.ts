@@ -29,7 +29,14 @@ export type Note = {
 };
 
 /** The built-in Quick capture page. It is a note underneath, so it syncs, but it is never listed. */
-export const QUICK_ID = "quick-capture";
+export const QUICK_ID = "9c1c0000-0000-4000-8000-00000000c0de";
+
+/** The id 1.9.0 used. The online table only takes ids shaped like UUIDs, so it never synced. */
+export const OLD_QUICK_ID = "quick-capture";
+
+/** Only ids shaped like this can be saved online. */
+export const syncableId = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 /** In use: not in the Trash and not archived. Archived neotes' reminders, classes and exams rest too. */
 export const isLive = (note: Note) => !note.deletedAt && !note.archivedAt;

@@ -142,3 +142,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Quick capture is a built-in page with its own button at the top, next to the Planner. It is never in the neotes list and cannot be renamed, archived or put in the Trash. Older "Quick capture" neotes (archived ones too) are moved into it once, and the old neotes go to the Trash.
 - Each line offers "Add to a neote?", and selected text offers "Add to a neote". Added text stays, faded with the neote it went to, and can be removed from the page.
 - The Planner button now shows in the small laptop window too.
+
+## 1.9.1 (2026-12-22)
+
+- Fixed sync failing since 1.9.0: the Quick capture page had an id the online table refuses. It now has a proper id, and the old page moves over on its own. Captures from both devices are combined.
+- One neote that cannot be saved online no longer stops the others from syncing.
+- The quick capture box has a handle at the top to drag it, and opens where it was left (or in the middle if that spot is off screen).

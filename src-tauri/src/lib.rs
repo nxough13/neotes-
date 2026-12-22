@@ -96,6 +96,11 @@ pub fn run() {
                         api.prevent_close();
                         let _ = window.hide();
                     }
+                    WindowEvent::Moved(at) => {
+                        if let Some(webview) = app.get_webview_window(window.label()) {
+                            capture::remember_place(&webview, *at);
+                        }
+                    }
                     _ => {}
                 }
                 return;

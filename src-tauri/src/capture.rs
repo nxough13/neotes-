@@ -4,7 +4,7 @@
 use std::{fs, sync::Mutex};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 use crate::panel;
@@ -14,6 +14,50 @@ const SIZE: (f64, f64) = (560.0, 380.0);
 /// Ctrl+Alt+Space is often taken, by the Claude app among others.
 pub const DEFAULT_KEYS: &str = "Ctrl+Alt+J";
 const KEYS_FILE: &str = "quick-capture-keys.txt";
+const PLACE_FILE: &str = "quick-capture-place.txt";
+
+/// Remembers where the box was dragged to, for the next time it opens.
+pub fn remember_place(window: &WebviewWindow, at: PhysicalPosition<i32>) {
+    if let Ok(dir) = window.app_handle().path().app_config_dir() {
+        let _ = fs::create_dir_all(&dir);
+        let _ = fs::write(dir.join(PLACE_FILE), format!("{},{}", at.x, at.y));
+    }
+}
+
+/// Opens the box where it was left, or in the middle when that spot is no longer fully on a screen.
+fn place(window: &WebviewWindow) {
+    let saved = window
+        .app_handle()
+        .path()
+        .app_config_dir()
+        .ok()
+        .and_then(|dir| fs::read_to_string(dir.join(PLACE_FILE)).ok())
+        .and_then(|text| {
+            let (x, y) = text.trim().split_once(',')?;
+            Some(PhysicalPosition::new(x.parse::<i32>().ok()?, y.parse::<i32>().ok()?))
+        });
+    let size = window.outer_size().ok();
+    let fits = |at: &PhysicalPosition<i32>| {
+        let Some(size) = size else { return false };
+        window.available_monitors().unwrap_or_default().iter().any(|monitor| {
+            let area = monitor.work_area();
+            let (left, top) = (area.position.x, area.position.y);
+            let (right, bottom) = (left + area.size.width as i32, top + area.size.height as i32);
+            at.x >= left
+                && at.y >= top
+                && at.x + size.width as i32 <= right
+                && at.y + size.height as i32 <= bottom
+        })
+    };
+    match saved.filter(fits) {
+        Some(at) => {
+            let _ = window.set_position(at);
+        }
+        None => {
+            let _ = window.center();
+        }
+    }
+}
 
 /// The keys that open the box, and whether Windows gave them to Neotes.
 #[derive(Default)]
@@ -104,7 +148,7 @@ pub fn toggle(app: &AppHandle) {
             let _ = window.hide();
             return;
         }
-        let _ = window.center();
+        place(&window);
         let _ = window.show();
         let _ = window.set_focus();
         return;
@@ -123,8 +167,9 @@ pub fn toggle(app: &AppHandle) {
         .center()
         .focused(true)
         .build();
-    if let Err(error) = made {
-        eprintln!("could not open quick capture: {error}");
+    match made {
+        Ok(window) => place(&window),
+        Err(error) => eprintln!("could not open quick capture: {error}"),
     }
 }
 

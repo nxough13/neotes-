@@ -189,3 +189,50 @@ test("another account gets the notes on this device, not the other account's rev
   await on(laptop, () => sync(server, "someone else"));
   expect(server.rows.size).toBe(1);
 });
+
+test("Quick capture lines from both devices end up on both", async () => {
+  const { gatherCaptures, linesOf, saveCapture } = await import("./captureTo");
+  const { QUICK_ID } = await import("./db");
+  const [laptop, phone]: Device[] = [{}, {}];
+  await on(laptop, async () => {
+    await saveCapture("from laptop", "quick");
+    await syncNow();
+  });
+  await on(phone, async () => {
+    await saveCapture("from phone", "quick");
+    await syncNow();
+    await gatherCaptures();
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  for (const device of [laptop, phone]) {
+    const pages = notesOn(device).filter((note) => !note.deletedAt);
+    expect(pages.map((note) => note.id)).toEqual([QUICK_ID]);
+    expect(linesOf(pages[0].content).sort()).toEqual([
+      "from laptop",
+      "from phone",
+    ]);
+  }
+});
+
+test("a neote the server refuses does not stop the others", async () => {
+  const save = server.save.bind(server);
+  server.save = async (id, data, baseRev) => {
+    if (data?.title === "refused") throw new Error("refused");
+    return save(id, data, baseRev);
+  };
+  const laptop: Device = {};
+  await expect(
+    on(laptop, async () => {
+      for (const title of ["refused", "fine"]) {
+        const id = await createNote("note");
+        await tick();
+        await updateNote(id, { title });
+      }
+      await syncNow();
+    }),
+  ).rejects.toThrow("refused");
+  expect([...server.rows.values()].map((row) => row.data?.title)).toEqual([
+    "fine",
+  ]);
+});
