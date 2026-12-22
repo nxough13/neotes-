@@ -142,6 +142,56 @@ async function receive({ id, rev, data }: Row) {
   });
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * Joins two edits of the same piece of a page, part by part. A part changed on one side only takes
+ * that change. A part changed on both sides in different ways, or lists that grew or shrank on both
+ * sides, is a clash.
+ */
+export function mergeParts(
+  base: unknown,
+  local: unknown,
+  remote: unknown,
+): { value: unknown; clash: boolean } {
+  if (same(local, remote) || same(base, remote))
+    return { value: local, clash: false };
+  if (same(base, local)) return { value: remote, clash: false };
+  if (Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)) {
+    if (base.length !== local.length || base.length !== remote.length)
+      return { value: local, clash: true };
+    const parts = base.map((part, index) =>
+      mergeParts(part, local[index], remote[index]),
+    );
+    return {
+      value: parts.map((part) => part.value),
+      clash: parts.some((part) => part.clash),
+    };
+  }
+  if (
+    isObject(base) &&
+    isObject(local) &&
+    isObject(remote) &&
+    base.type === local.type &&
+    base.type === remote.type
+  ) {
+    const value: Record<string, unknown> = {};
+    let clash = false;
+    for (const key of new Set([
+      ...Object.keys(base),
+      ...Object.keys(local),
+      ...Object.keys(remote),
+    ])) {
+      const part = mergeParts(base[key], local[key], remote[key]);
+      clash ||= part.clash;
+      if (part.value !== undefined) value[key] = part.value;
+    }
+    return { value, clash };
+  }
+  return { value: local, clash: true };
+}
+
 const mergedFields = [
   "type",
   "title",
@@ -169,12 +219,26 @@ export function merge(base: Note | null, local: Note, remote: Note) {
   for (const field of mergedFields) {
     if (changed(local, field)) Object.assign(merged, { [field]: local[field] });
   }
-  const clash = (["title", "content"] as const).some(
-    (field) =>
-      changed(local, field) &&
-      changed(remote, field) &&
-      !same(local[field], remote[field]),
-  );
+  // Changes to different parts of the page, such as a time set on one device and the words
+  // changed on the other, go together. Only the same part changed both ways is a clash.
+  let contentClash = false;
+  if (
+    changed(local, "content") &&
+    changed(remote, "content") &&
+    !same(local.content, remote.content)
+  ) {
+    // With nothing in common to compare with, two different pages are a clash.
+    const joined = base
+      ? mergeParts(base.content, local.content, remote.content)
+      : { value: local.content, clash: true };
+    if (joined.clash) contentClash = true;
+    else merged.content = joined.value as Note["content"];
+  }
+  const clash =
+    contentClash ||
+    (changed(local, "title") &&
+      changed(remote, "title") &&
+      !same(local.title, remote.title));
 
   // Moved to the Trash on one device while the other was still writing in it: keep it.
   const writtenElsewhere = local.deletedAt ? remote : local;

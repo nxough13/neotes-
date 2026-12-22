@@ -236,3 +236,45 @@ test("a neote the server refuses does not stop the others", async () => {
     "fine",
   ]);
 });
+
+test("a time set on one device and words changed on the other go together", async () => {
+  const item = (words: string, due: string | null) => ({
+    type: "doc",
+    content: [
+      {
+        type: "taskList",
+        content: [
+          {
+            type: "taskItem",
+            attrs: { checked: false, due },
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: words }] },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const { laptop, phone, id } = await sharedNote();
+  await on(laptop, async () => {
+    await updateNote(id, { content: item("alarm test", null) });
+    await syncNow();
+  });
+  await on(phone, syncNow);
+  await tick();
+  await on(laptop, () =>
+    updateNote(id, { content: item("alarm test", "2026-12-23T00:17") }),
+  );
+  await on(phone, async () => {
+    await updateNote(id, { content: item("alarm test whee whoo", null) });
+    await syncNow();
+  });
+  await on(laptop, syncNow);
+  await on(phone, syncNow);
+  for (const device of [laptop, phone]) {
+    expect(notesOn(device)).toHaveLength(1);
+    expect(notesOn(device)[0].content).toEqual(
+      item("alarm test whee whoo", "2026-12-23T00:17"),
+    );
+  }
+});

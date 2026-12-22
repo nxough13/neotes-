@@ -153,3 +153,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 
 - Phone notifications: Settings, "Notifications on this phone", Turn on. To-do reminders and class alerts (30 minutes before) come even when Neotes is closed, up to a minute late. Archived neotes stay quiet.
 - How: after each sync, the laptop and phone send the next two weeks of alerts (time, to-do or class text, neote name) to the Cloudflare worker (worker/index.ts), kept in a free D1 database. A once-a-minute job sends what is due with Web Push. The private push key is a Cloudflare secret (VAPID_PRIVATE).
+
+## 1.10.1 (2026-12-23)
+
+- Edits to different parts of the same neote on two devices (such as a reminder time set on the laptop while the words change on the phone) are combined instead of showing "This neote was changed on two devices". Only the same part changed both ways still shows it, and both versions are kept.
