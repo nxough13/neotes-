@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -87,6 +88,22 @@ const rivalOf = (note: Note, notes: Note[]) =>
       (other.id === note.conflictOf || other.conflictOf === note.id),
   );
 
+/** In a browser, as the phone app, rather than the laptop app. */
+const web = !isTauri();
+
+/** A screen wide enough for the list and a neote side by side. */
+function useWide() {
+  const query = "(min-width: 768px)";
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setWide(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, []);
+  return wide;
+}
+
 export default function App() {
   const notes = useLiveQuery(() => db.notes.toArray());
   // Wait for the notes, so a remembered open note does not flash the home screen first.
@@ -95,6 +112,7 @@ export default function App() {
 
 function Neotes({ notes }: { notes: Note[] }) {
   const panel = usePanel();
+  const wide = useWide();
   const look = useLook();
   const cloud = useCloud();
   const cloudText = cloud.enabled
@@ -268,8 +286,14 @@ function Neotes({ notes }: { notes: Note[] }) {
 
   return (
     // The right and bottom padding leave room for the panel's hard shadow.
-    <div className="h-full pr-2 pb-2">
-      <main className="relative flex h-full flex-col overflow-clip rounded-panel border-[2.5px] border-ink bg-surface shadow-panel">
+    <div className={web ? "h-full" : "h-full pr-2 pb-2"}>
+      <main
+        className={`relative flex h-full flex-col overflow-clip bg-surface ${
+          web
+            ? "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+            : "rounded-panel border-[2.5px] border-ink shadow-panel"
+        }`}
+      >
         <header
           data-tauri-drag-region
           className="flex shrink-0 grabbable items-center gap-2 border-b-2 border-ink px-4 py-3"
@@ -292,22 +316,32 @@ function Neotes({ notes }: { notes: Note[] }) {
               onClick={openPlanner}
             />
           )}
-          <IconButton
-            icon={Layers2}
-            label={
-              panel.floating
-                ? "Floating: stays in front of other windows. Click for Widget (Ctrl+Alt+W)"
-                : "Widget: rests on the desktop. Click to keep it in front (Ctrl+Alt+W)"
-            }
-            pressed={panel.floating}
-            onClick={panel.toggleFloating}
-          />
-          <IconButton
-            icon={panel.expanded ? Minimize2 : Maximize2}
-            label={panel.expanded ? "Shrink (Ctrl+E)" : "Expand (Ctrl+E)"}
-            onClick={resize}
-          />
-          <IconButton icon={X} label="Hide (Ctrl+Alt+Q)" onClick={panel.hide} />
+          {!web && (
+            <IconButton
+              icon={Layers2}
+              label={
+                panel.floating
+                  ? "Floating: stays in front of other windows. Click for Widget (Ctrl+Alt+W)"
+                  : "Widget: rests on the desktop. Click to keep it in front (Ctrl+Alt+W)"
+              }
+              pressed={panel.floating}
+              onClick={panel.toggleFloating}
+            />
+          )}
+          {(!web || wide) && (
+            <IconButton
+              icon={panel.expanded ? Minimize2 : Maximize2}
+              label={panel.expanded ? "Shrink (Ctrl+E)" : "Expand (Ctrl+E)"}
+              onClick={resize}
+            />
+          )}
+          {!web && (
+            <IconButton
+              icon={X}
+              label="Hide (Ctrl+Alt+Q)"
+              onClick={panel.hide}
+            />
+          )}
         </header>
 
         <LayoutGroup>
@@ -463,6 +497,7 @@ function Neotes({ notes }: { notes: Note[] }) {
             {panel.blockedHotkeys.length > 0
               ? `Another app is using ${panel.blockedHotkeys.join(" and ")}. Open Neotes from the icon near the clock.`
               : (panel.expanded || !active) &&
+                !web &&
                 "Ctrl+Alt+Q shows or hides Neotes"}
           </span>
           <div className="flex shrink-0">

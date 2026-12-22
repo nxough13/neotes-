@@ -136,3 +136,7 @@ test("lines that look like a word and its meaning are suggested", () => {
   expect(pick("Meeting at 10:30 tomorrow")).toBeNull();
   expect(pick("Just a normal sentence.")).toBeNull();
 });
+
+test("an empty reviewer has no cards", () => {
+  expect(cardsOf(reviewer(null as unknown as object))).toEqual([]);
+});

@@ -16,7 +16,11 @@ import {
   termAt,
   termText,
   trimmedRange,
+  wordAround,
 } from "../editor/studyMarks";
+
+/** A phone or tablet, where text is picked by touch rather than with a mouse. */
+const touch = window.matchMedia("(pointer: coarse)").matches;
 
 type Mode = { step: "term" } | { step: "meaning"; card: string };
 type Menu = {
@@ -44,6 +48,9 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
   const menuBox = useRef<HTMLDivElement>(null);
   const hintBox = useRef<HTMLDivElement>(null);
   const modeRef = useRef(mode);
+  const applyRef = useRef(() => {});
+  /** Whether text is selected in the neote, for the phone's "Highlight" button. */
+  const [selected, setSelected] = useState(false);
   modeRef.current = mode;
 
   const suggestions = useEditorState({
@@ -85,13 +92,17 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
       const { state, view } = editor;
       const { from, to, empty } = state.selection;
       const current = modeRef.current;
-      if (empty) {
-        // A click on a word that is already yellow adds another meaning to it.
-        const card = termAt(state, from);
-        if (card && current.step === "term") setMode({ step: "meaning", card });
+      // A click on a word that is already yellow adds another meaning to it.
+      const card = empty ? termAt(state, from) : null;
+      if (card) {
+        if (current.step === "term") setMode({ step: "meaning", card });
         return;
       }
-      const range = trimmedRange(state, from, to);
+      // On a phone, tapping a word is enough to mark it as the word.
+      if (empty && !(touch && current.step === "term")) return;
+      const range = empty
+        ? wordAround(state, from)
+        : trimmedRange(state, from, to);
       if (!range) return;
       const collapse = (tr: ReturnType<typeof markTerm>) =>
         tr.setSelection(TextSelection.create(tr.doc, range.to));
@@ -121,7 +132,20 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
       }
     };
     const dom = editor.view.dom;
-    const onUp = () => setTimeout(apply, 0);
+    applyRef.current = apply;
+    // On a phone, a long press starts a selection that is then stretched with handles, so a selection is
+    // only highlighted with the button; a plain tap still works.
+    const onUp = () =>
+      setTimeout(() => {
+        if (touch && !editor.state.selection.empty) return;
+        apply();
+      }, 0);
+    const onSelect = () =>
+      setSelected(
+        !editor.state.selection.empty &&
+          dom.contains(document.getSelection()?.anchorNode ?? null),
+      );
+    document.addEventListener("selectionchange", onSelect);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -148,6 +172,7 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
     window.addEventListener("mousemove", onMove);
     return () => {
       dom.removeEventListener("mouseup", onUp);
+      document.removeEventListener("selectionchange", onSelect);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousemove", onMove);
       setMouse(null);
@@ -279,8 +304,12 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
   const hint = !on
     ? null
     : mode.step === "term"
-      ? "Highlight a word"
-      : `Now highlight the meaning of "${word}"`;
+      ? touch
+        ? "Tap a word"
+        : "Highlight a word"
+      : touch
+        ? `Select the meaning of "${word}", then tap Highlight`
+        : `Now highlight the meaning of "${word}"`;
 
   return (
     <>
@@ -298,6 +327,19 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
         <MarkerIcon size={16} strokeWidth={2.4} aria-hidden />
         {on ? "Done" : "Highlighter"}
       </button>
+      {on && touch && selected && (
+        <button
+          type="button"
+          // Keeps the selection: a tap would otherwise move the focus out of the neote first.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => applyRef.current()}
+          className={`${button} font-bold text-on-type ${mode.step === "term" ? "bg-todo" : "bg-reviewer"}`}
+        >
+          {mode.step === "term"
+            ? "Highlight as the word"
+            : "Highlight as its meaning"}
+        </button>
+      )}
       {on && last && mode.step === "term" && (
         <button
           type="button"
@@ -310,7 +352,7 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
       )}
       {on && (
         <span role="status" className="text-xs font-medium">
-          {hint}. Esc to stop.
+          {hint}. {touch ? "Tap Done to stop." : "Esc to stop."}
         </span>
       )}
       {!on && suggestions > 0 && (
@@ -329,6 +371,7 @@ export function HighlighterTools({ editor }: { editor: Editor }) {
 
       {on &&
         mouse &&
+        !touch &&
         createPortal(
           <div
             aria-hidden

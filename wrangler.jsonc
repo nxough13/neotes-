@@ -1,0 +1,11 @@
+// The phone app on Cloudflare: only the built files in dist, no server code.
+// Put online with: npm run deploy:web (after npx wrangler login, once).
+{
+  "name": "neotes",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Every address opens the app, which then shows the right screen.
+    "not_found_handling": "single-page-application"
+  }
+}

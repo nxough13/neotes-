@@ -7,7 +7,11 @@ import { setReminder, useReminder } from "../lib/unopened";
 import { Sheet } from "./Sheet";
 import { SyncSettings } from "./SyncSettings";
 
-const themes: Record<Theme, string> = { dark: "Dark", light: "Light", system: "Follow Windows" };
+const themes: Record<Theme, string> = {
+  dark: "Dark",
+  light: "Light",
+  system: isTauri() ? "Follow Windows" : "Follow phone",
+};
 
 const corners: Record<Corner, string> = {
   "top-left": "Top left",
@@ -15,6 +19,11 @@ const corners: Record<Corner, string> = {
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
 };
+
+/** The laptop app; in a browser (the phone app) there are no window settings. */
+const desktop = isTauri();
+/** Shortcuts are only worth listing where there is a keyboard and mouse. */
+const keyboard = desktop || window.matchMedia("(pointer: fine)").matches;
 
 const shortcuts = [
   ["Ctrl+Alt+Q", "Show or hide Neotes, from anywhere"],
@@ -46,88 +55,129 @@ type Props = {
   onClose: () => void;
 };
 
-export function SettingsSheet({ look, floating, onToggleFloating, corner, onDock, onClose }: Props) {
-  const [autostart, setAutostart] = useState<Autostart>({ available: false, on: false });
+export function SettingsSheet({
+  look,
+  floating,
+  onToggleFloating,
+  corner,
+  onDock,
+  onClose,
+}: Props) {
+  const [autostart, setAutostart] = useState<Autostart>({
+    available: false,
+    on: false,
+  });
 
   useEffect(() => {
-    if (isTauri()) invoke<Autostart>("autostart_state").then(setAutostart).catch(console.error);
+    if (isTauri())
+      invoke<Autostart>("autostart_state")
+        .then(setAutostart)
+        .catch(console.error);
   }, []);
 
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <Choice name="Theme" options={themes} value={look.theme} onPick={look.setTheme} />
+        <Choice
+          name="Theme"
+          options={themes}
+          value={look.theme}
+          onPick={look.setTheme}
+        />
 
-        <label className="block font-medium">
-          See-through <span className="font-normal">({look.opacity}% solid)</span>
-          <input
-            type="range"
-            min={40}
-            max={100}
-            step={5}
-            value={look.opacity}
-            onChange={(event) => look.setOpacity(Number(event.target.value))}
-            className="mt-1 block w-full accent-accent"
-          />
-        </label>
+        {/* Window settings only mean something in the laptop app. */}
+        {desktop && (
+          <>
+            <label className="block font-medium">
+              See-through{" "}
+              <span className="font-normal">({look.opacity}% solid)</span>
+              <input
+                type="range"
+                min={40}
+                max={100}
+                step={5}
+                value={look.opacity}
+                onChange={(event) =>
+                  look.setOpacity(Number(event.target.value))
+                }
+                className="mt-1 block w-full accent-accent"
+              />
+            </label>
 
-        <label className="flex items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            checked={look.customCursor}
-            onChange={(event) => look.setCustomCursor(event.target.checked)}
-            className="size-5 accent-accent"
-          />
-          Neotes mouse cursor
-        </label>
+            <label className="flex items-center gap-3 font-medium">
+              <input
+                type="checkbox"
+                checked={look.customCursor}
+                onChange={(event) => look.setCustomCursor(event.target.checked)}
+                className="size-5 accent-accent"
+              />
+              Neotes mouse cursor
+            </label>
 
-        <div>
-          <Choice
-            name="Window"
-            options={{ widget: "Widget", floating: "Floating" }}
-            value={floating ? "floating" : "widget"}
-            onPick={(mode) => (mode === "floating") !== floating && onToggleFloating()}
-          />
-          <p className="mt-1.5 text-sm">{floating ? modes.floating : modes.widget}</p>
-        </div>
+            <div>
+              <Choice
+                name="Window"
+                options={{ widget: "Widget", floating: "Floating" }}
+                value={floating ? "floating" : "widget"}
+                onPick={(mode) =>
+                  (mode === "floating") !== floating && onToggleFloating()
+                }
+              />
+              <p className="mt-1.5 text-sm">
+                {floating ? modes.floating : modes.widget}
+              </p>
+            </div>
 
-        <Choice name="Corner of the screen" options={corners} value={corner} onPick={onDock} />
+            <Choice
+              name="Corner of the screen"
+              options={corners}
+              value={corner}
+              onPick={onDock}
+            />
 
-        <label className="flex items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            disabled={!autostart.available}
-            checked={autostart.on}
-            onChange={(event) =>
-              invoke<Autostart>("autostart_set", { on: event.target.checked })
-                .then(setAutostart)
-                .catch(console.error)
-            }
-            className="size-5 accent-accent"
-          />
-          <span>
-            Start with Windows
-            {!autostart.available && (
-              <span className="block text-sm font-normal">Only in the installed app</span>
-            )}
-          </span>
-        </label>
+            <label className="flex items-center gap-3 font-medium">
+              <input
+                type="checkbox"
+                disabled={!autostart.available}
+                checked={autostart.on}
+                onChange={(event) =>
+                  invoke<Autostart>("autostart_set", {
+                    on: event.target.checked,
+                  })
+                    .then(setAutostart)
+                    .catch(console.error)
+                }
+                className="size-5 accent-accent"
+              />
+              <span>
+                Start with Windows
+                {!autostart.available && (
+                  <span className="block text-sm font-normal">
+                    Only in the installed app
+                  </span>
+                )}
+              </span>
+            </label>
+          </>
+        )}
 
         <UnopenedSettings />
 
         <SyncSettings />
 
-        <section>
-          <h3 className="mb-1 font-medium">Keyboard shortcuts</h3>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            {shortcuts.map(([keys, action]) => (
-              <div key={keys} className="contents">
-                <dt className="font-bold">{keys}</dt>
-                <dd>{action}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {keyboard && (
+          <section>
+            <h3 className="mb-1 font-medium">Keyboard shortcuts</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              {shortcuts.map(([keys, action]) => (
+                <div key={keys} className="contents">
+                  <dt className="font-bold">{keys}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
       </div>
     </Sheet>
   );
@@ -158,7 +208,8 @@ function UnopenedSettings() {
           onChange={(event) => {
             const days = event.target.valueAsNumber;
             // A new number should show its effect, even during a snooze.
-            if (days >= 1) void setReminder({ days: Math.floor(days), snoozedUntil: 0 });
+            if (days >= 1)
+              void setReminder({ days: Math.floor(days), snoozedUntil: 0 });
           }}
           className="h-9 w-18 rounded-button border-2 border-ink bg-surface px-2 disabled:opacity-50"
         />
@@ -175,7 +226,12 @@ type ChoiceProps<T extends string> = {
   onPick: (value: T) => void;
 };
 
-function Choice<T extends string>({ name, options, value, onPick }: ChoiceProps<T>) {
+function Choice<T extends string>({
+  name,
+  options,
+  value,
+  onPick,
+}: ChoiceProps<T>) {
   return (
     <div role="group" aria-label={name}>
       <p className="mb-1.5 font-medium">{name}</p>

@@ -1,14 +1,15 @@
 {
   "name": "neotes",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.6.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:web": "vite build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
@@ -42,6 +43,9 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-window": "^7.4.1",
+    "wrangler": "^4.176.2"
   }
 }

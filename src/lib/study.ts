@@ -47,6 +47,7 @@ type Json = {
  * one piece after another; a copy of it somewhere else is left out.
  */
 export function highlightCards(content: unknown): Card[] {
+  if (!content) return [];
   const terms = new Map<string, { text: string; open: boolean }>();
   const meanings = new Map<
     string,
@@ -64,7 +65,8 @@ export function highlightCards(content: unknown): Card[] {
     if (!found) map.set(key, { ...make(), text, open: true });
     else if (found.open) found.text += (newBlock ? " " : "") + text;
   };
-  const walk = (node: Json) => {
+  const walk = (node: Json | null) => {
+    if (!node) return;
     if (node.type === "text") {
       const here: string[] = [];
       for (const mark of node.marks ?? []) {

@@ -486,3 +486,10 @@ input.toggle {
 .highlighting-meaning .tiptap {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 25l3-7 13-13 4 4-13 13z' fill='%238ce0b8' stroke='%23111' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6 18l4 4' stroke='%23111' stroke-width='2'/%3E%3C/svg%3E") 3 25, text;
 }
+
+/* The phone app fills the screen, so the page behind it takes the panel's color. */
+.web body {
+  background: var(--color-surface);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}

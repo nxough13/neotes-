@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { toTags } from "../lib/websites";
@@ -338,8 +339,8 @@ export function WordsPage(props: PageProps) {
           {words.length === 0 && (
             <p className="mt-3 text-sm">
               Type a word and press Enter. English meanings come from the Free
-              Dictionary, Tagalog ones from Wiktionary. In any neote, select a
-              word and press Ctrl+D.
+              Dictionary, Tagalog ones from Wiktionary.
+              {isTauri() && " In any neote, select a word and press Ctrl+D."}
             </p>
           )}
         </div>

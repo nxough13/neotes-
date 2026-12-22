@@ -9,7 +9,9 @@ export function FilterRow({ options, value, onPick }: Props) {
   const [more, setMore] = useState({ left: false, right: false });
 
   const measure = () => {
-    const { scrollLeft, clientWidth, scrollWidth } = row.current!;
+    // The observer can still report once the row has gone.
+    if (!row.current) return;
+    const { scrollLeft, clientWidth, scrollWidth } = row.current;
     const next = { left: scrollLeft > 1, right: scrollLeft + clientWidth < scrollWidth - 1 };
     setMore((now) => (now.left === next.left && now.right === next.right ? now : next));
   };

@@ -142,6 +142,14 @@ const charAt = (state: EditorState, pos: number) =>
     ? ""
     : state.doc.textBetween(pos, pos + 1, "\n", "\n");
 
+/** The whole word around a spot, for a tap on a phone. */
+export function wordAround(state: EditorState, pos: number) {
+  let [a, b] = [pos, pos];
+  while (WORD.test(charAt(state, a - 1))) a--;
+  while (WORD.test(charAt(state, b))) b++;
+  return a === b ? null : { from: a, to: b };
+}
+
 /** The selection without the spaces at its ends, and stretched to whole words when it stops partway into one. */
 export function trimmedRange(state: EditorState, from: number, to: number) {
   const text = state.doc.textBetween(from, to, "\n", " ");
