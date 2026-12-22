@@ -1,6 +1,7 @@
 import { VERSION } from "../lib/update";
 import { CaptureKeys } from "./CaptureKeys";
 import { PhoneAlerts } from "./PhoneAlerts";
+import { BackupSettings } from "./BackupSettings";
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { modes } from "./ModeHint";
@@ -169,6 +170,8 @@ export function SettingsSheet({
         <SyncSettings />
 
         <PhoneAlerts />
+
+        <BackupSettings />
 
         {desktop && <CaptureKeys />}
 

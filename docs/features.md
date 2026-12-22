@@ -157,3 +157,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 ## 1.10.1 (2026-12-23)
 
 - Edits to different parts of the same neote on two devices (such as a reminder time set on the laptop while the words change on the phone) are combined instead of showing "This neote was changed on two devices". Only the same part changed both ways still shows it, and both versions are kept.
+
+## 1.11.0 (2026-12-23)
+
+- Backup and restore in Settings. "Back up now" saves one file with every neote (Quick capture, archived, Trash); passwords stay locked with their PIN. On the laptop it asks where to save (Documents\\Neotes backups by default); on the phone it goes to Downloads.
+- "Restore from a file" shows what will happen first, then brings back missing neotes. Neotes that changed since stay as they are, and the backup version is added with "(from backup)". Quick capture gets back missing lines. Restored neotes count as new changes, so sync sends them, even ones deleted for good. Restored Trash items get another 30 days.
+- The laptop makes a backup every day in Documents\\Neotes backups and keeps the last 7.

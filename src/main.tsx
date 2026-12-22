@@ -8,6 +8,7 @@ import App from "./App";
 import { CrashScreen } from "./components/CrashScreen";
 import { QuickCapture } from "./components/QuickCapture";
 import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
+import { startAutoBackup } from "./lib/autoBackup";
 import { startCloud } from "./lib/cloud";
 import { watchForUpdates } from "./lib/update";
 import { removeExpired } from "./lib/db";
@@ -22,6 +23,7 @@ if (!capture) {
   await removeExpired().catch(console.error);
   // Only the main window syncs: it notices what the box saves.
   startCloud();
+  startAutoBackup();
 }
 // In a browser (the phone app), Neotes fills the screen and keeps working offline.
 if (!isTauri()) {

@@ -1,3 +1,4 @@
+mod backup;
 mod capture;
 mod clipboard;
 mod export;
@@ -57,6 +58,10 @@ pub fn run() {
             tray::autostart_state,
             tray::autostart_set,
             export::export_note,
+            backup::backup_save,
+            backup::backup_pick,
+            backup::backup_auto,
+            backup::backup_open_folder,
             sign_in::sign_in_wait,
             clipboard::copy_secret,
             website::website_page,

@@ -278,3 +278,49 @@ test("a time set on one device and words changed on the other go together", asyn
     );
   }
 });
+
+test("a neote deleted for good comes back from a backup on every device", async () => {
+  const { makeBackup, planRestore, restore } = await import("./backup");
+  const { deleteForever } = await import("./db");
+  const { laptop, phone, id } = await sharedNote();
+  const backup = await on(laptop, () => makeBackup());
+  await on(laptop, async () => {
+    await deleteForever([id]);
+    await syncNow();
+  });
+  await on(phone, syncNow);
+  expect(notesOn(phone)).toEqual([]);
+
+  await on(laptop, async () => {
+    const plan = await planRestore(backup);
+    expect(plan.missing.map((note) => note.id)).toEqual([id]);
+    await restore(plan);
+    await syncNow();
+    await syncNow();
+  });
+  await on(phone, syncNow);
+  for (const device of [laptop, phone])
+    expect(notesOn(device)).toMatchObject([{ id, title: "Plan" }]);
+});
+
+test("a restore keeps both versions when a neote changed since the backup", async () => {
+  const { makeBackup, planRestore, restore } = await import("./backup");
+  const { laptop, id } = await sharedNote();
+  await on(laptop, async () => {
+    const backup = await makeBackup();
+    await updateNote(id, { content: text("newer") });
+    const plan = await planRestore(backup);
+    expect([plan.missing.length, plan.differ.length, plan.same]).toEqual([
+      0, 1, 0,
+    ]);
+    await restore(plan);
+  });
+  expect(
+    notesOn(laptop)
+      .map((note) => note.title)
+      .sort(),
+  ).toEqual(["Plan", "Plan (from backup)"]);
+  expect(notesOn(laptop).find((note) => note.id === id)?.content).toEqual(
+    text("newer"),
+  );
+});
