@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { addDays, addMonths, dayKey, dayText, monthOf, monthText, timeText, toDue, weekdayText, weekOf } from "../lib/dates";
+import {
+  addDays,
+  addMonths,
+  dayKey,
+  dayText,
+  monthOf,
+  monthText,
+  timeText,
+  toDue,
+  weekdayText,
+  weekOf,
+} from "../lib/dates";
 import { colorOf, noteColors } from "../lib/noteTypes";
 import type { Note } from "../lib/db";
 import { addTask, byTime, editTask, taskKey, type Task } from "../lib/planner";
@@ -19,7 +30,12 @@ function savedView(): View {
   return saved && saved in views ? (saved as View) : "day";
 }
 
-type Props = { tasks: Task[]; notes: Note[]; now: Date; onOpenNote: (id: string) => void };
+type Props = {
+  tasks: Task[];
+  notes: Note[];
+  now: Date;
+  onOpenNote: (id: string) => void;
+};
 
 const CLASSES_KEY = "neotes-planner-classes";
 
@@ -28,36 +44,59 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
   const today = dayKey(now);
   const [view, setView] = useState(savedView);
   const [day, setDay] = useState(today);
-  const [sheet, setSheet] = useState<{ task: Task | null; due: string } | null>(null);
+  const [sheet, setSheet] = useState<{ task: Task | null; due: string } | null>(
+    null,
+  );
 
-  const [showClasses, setShowClasses] = useState(() => localStorage.getItem(CLASSES_KEY) !== "off");
-  const hasSchedules = notes.some((note) => note.type === "schedule" && !note.deletedAt);
+  const [showClasses, setShowClasses] = useState(
+    () => localStorage.getItem(CLASSES_KEY) !== "off",
+  );
+  const hasSchedules = notes.some(
+    (note) => note.type === "schedule" && !note.deletedAt,
+  );
   const classes = (day: string) => (showClasses ? classesOn(notes, day) : []);
   const toggleClasses = () => {
     localStorage.setItem(CLASSES_KEY, showClasses ? "off" : "on");
     setShowClasses(!showClasses);
   };
   const classRow = (one: ClassTime) => (
-    <ClassRow key={`${one.note.id}/${one.lesson.id}`} one={one} onOpen={() => onOpenNote(one.note.id)} />
+    <ClassRow
+      key={`${one.note.id}/${one.lesson.id}`}
+      one={one}
+      onOpen={() => onOpenNote(one.note.id)}
+    />
   );
   /** Classes and to-dos together, by time. To-dos without a time go last. */
   const mixed = (day: string) =>
     [
       ...classes(day).map((one) => ({ at: one.start, row: classRow(one) })),
-      ...on(day).map((task) => ({ at: task.start ?? Infinity, row: row(task) })),
+      ...on(day).map((task) => ({
+        at: task.start ?? Infinity,
+        row: row(task),
+      })),
     ]
       .sort((a, b) => a.at - b.at)
       .map((item) => item.row);
-  const on = (day: string) => tasks.filter((task) => task.day === day).sort(byTime);
+  const on = (day: string) =>
+    tasks.filter((task) => task.day === day).sort(byTime);
   const show = (view: View) => {
     setView(view);
     localStorage.setItem(VIEW_KEY, view);
   };
   const plan = (task: Task) =>
-    setSheet({ task, due: toDue(task.day ?? day, task.day ? task.start : null) });
-  const check = (task: Task) => void editTask(task, { checked: !task.checked }).catch(console.error);
+    setSheet({
+      task,
+      due: toDue(task.day ?? day, task.day ? task.start : null),
+    });
+  const check = (task: Task) =>
+    void editTask(task, { checked: !task.checked }).catch(console.error);
   const row = (task: Task) => (
-    <TaskRow key={taskKey(task)} task={task} onPlan={() => plan(task)} onCheck={() => check(task)} />
+    <TaskRow
+      key={taskKey(task)}
+      task={task}
+      onPlan={() => plan(task)}
+      onCheck={() => check(task)}
+    />
   );
 
   return (
@@ -74,7 +113,11 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
               Today
             </button>
           )}
-          <div role="group" aria-label="Show" className="flex overflow-hidden rounded-button border-2 border-ink">
+          <div
+            role="group"
+            aria-label="Show"
+            className="flex overflow-hidden rounded-button border-2 border-ink"
+          >
             {(Object.keys(views) as View[]).map((option) => (
               <button
                 key={option}
@@ -90,14 +133,22 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
         </div>
 
         {view === "month" ? (
-          <Month day={day} today={today} on={on} onPick={(next) => (next === day ? show("day") : setDay(next))} onMove={setDay} />
+          <Month
+            day={day}
+            today={today}
+            on={on}
+            onPick={(next) => (next === day ? show("day") : setDay(next))}
+            onMove={setDay}
+          />
         ) : (
           <WeekStrip day={day} today={today} on={on} onPick={setDay} />
         )}
 
         {hasSchedules && view !== "month" && (
           <div className="flex shrink-0 items-center gap-2 px-4 pb-1.5 text-xs">
-            <span className="mr-auto">Classes show as dashed blocks behind to-dos</span>
+            <span className="mr-auto">
+              Classes show as dashed blocks behind to-dos
+            </span>
             <label className="flex items-center gap-1.5 font-bold">
               Classes
               <input
@@ -122,7 +173,9 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
             onPlan={plan}
             onCheck={check}
             onNew={(start) => setSheet({ task: null, due: toDue(day, start) })}
-            onMove={(task, due) => void editTask(task, { due }).catch(console.error)}
+            onMove={(task, due) =>
+              void editTask(task, { due }).catch(console.error)
+            }
           />
         )}
         {view === "week" && (
@@ -163,7 +216,9 @@ export function Planner({ tasks, notes, now, onOpenNote }: Props) {
             text={sheet.task?.text ?? null}
             due={sheet.due}
             minutes={sheet.task?.minutes ?? null}
-            onOpenNote={sheet.task ? () => onOpenNote(sheet.task!.note.id) : undefined}
+            onOpenNote={
+              sheet.task ? () => onOpenNote(sheet.task!.note.id) : undefined
+            }
             onClose={() => setSheet(null)}
             onSave={(due, minutes, text) => {
               setSheet(null);
@@ -184,7 +239,10 @@ function Dots({ count, selected }: { count: number; selected: boolean }) {
   return (
     <span aria-hidden className="flex h-1.5 gap-0.5">
       {Array.from({ length: Math.min(count, 3) }, (_, index) => (
-        <span key={index} className={`size-1.5 rounded-full ${selected ? "bg-on-type" : "bg-accent"}`} />
+        <span
+          key={index}
+          className={`size-1.5 rounded-full ${selected ? "bg-on-type" : "bg-accent"}`}
+        />
       ))}
     </span>
   );
@@ -200,58 +258,87 @@ type StripProps = {
   onPick: (day: string) => void;
 };
 
+/** "January 2027", or "Dec 2026 to Jan 2027" for a week that crosses two months. */
+export function weekMonths(day: string) {
+  const week = weekOf(day);
+  const [first, last] = [week[0], week[6]];
+  if (first.slice(0, 7) === last.slice(0, 7)) return monthText(first);
+  const short = (one: string) =>
+    new Date(`${one}T12:00`).toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    });
+  return `${short(first)} to ${short(last)}`;
+}
+
 function WeekStrip({ day, today, on, onPick }: StripProps) {
   return (
-    <div className="flex shrink-0 items-center px-1 pb-2">
-      <button
-        type="button"
-        aria-label="Week before"
-        title="Week before"
-        onClick={() => onPick(addDays(day, -7))}
-        className="grid h-14 w-6 shrink-0 place-items-center rounded-button"
-      >
-        <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
-      </button>
-      {weekOf(day).map((one) => {
-        const selected = one === day;
-        const count = on(one).length;
-        return (
-          <button
-            key={one}
-            type="button"
-            aria-pressed={selected}
-            aria-label={`${dayText(one)}, ${toDos(count)}`}
-            onClick={() => onPick(one)}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-button border-2 py-1 ${
-              selected ? "border-ink bg-todo text-on-type" : "border-transparent"
-            }`}
-          >
-            <span className="text-xs font-bold">{weekdayText(one)}</span>
-            <span
-              className={`font-display leading-tight font-bold ${one === today && !selected ? "text-accent underline decoration-2" : ""}`}
+    <>
+      <p className="shrink-0 px-4 pb-0.5 text-sm font-bold" aria-live="polite">
+        {weekMonths(day)}
+      </p>
+      <div className="flex shrink-0 items-center px-1 pb-2">
+        <button
+          type="button"
+          aria-label="Week before"
+          title="Week before"
+          onClick={() => onPick(addDays(day, -7))}
+          className="grid h-14 w-6 shrink-0 place-items-center rounded-button"
+        >
+          <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
+        </button>
+        {weekOf(day).map((one) => {
+          const selected = one === day;
+          const count = on(one).length;
+          return (
+            <button
+              key={one}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${dayText(one)}, ${toDos(count)}`}
+              onClick={() => onPick(one)}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-button border-2 py-1 ${
+                selected
+                  ? "border-ink bg-todo text-on-type"
+                  : "border-transparent"
+              }`}
             >
-              {Number(one.slice(8))}
-            </span>
-            <Dots count={count} selected={selected} />
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        aria-label="Week after"
-        title="Week after"
-        onClick={() => onPick(addDays(day, 7))}
-        className="grid h-14 w-6 shrink-0 place-items-center rounded-button"
-      >
-        <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
-      </button>
-    </div>
+              <span className="text-xs font-bold">{weekdayText(one)}</span>
+              <span
+                className={`font-display leading-tight font-bold ${one === today && !selected ? "text-accent underline decoration-2" : ""}`}
+              >
+                {Number(one.slice(8))}
+              </span>
+              <Dots count={count} selected={selected} />
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-label="Week after"
+          title="Week after"
+          onClick={() => onPick(addDays(day, 7))}
+          className="grid h-14 w-6 shrink-0 place-items-center rounded-button"
+        >
+          <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
+        </button>
+      </div>
+    </>
   );
 }
 
-function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: string) => void }) {
+function Month({
+  day,
+  today,
+  on,
+  onPick,
+  onMove,
+}: StripProps & { onMove: (day: string) => void }) {
   const days = monthOf(day);
-  const cells = [...days, ...Array<null>((7 - (days.length % 7)) % 7).fill(null)];
+  const cells = [
+    ...days,
+    ...Array<null>((7 - (days.length % 7)) % 7).fill(null),
+  ];
   const total = days.reduce((sum, one) => sum + (one ? on(one).length : 0), 0);
   return (
     <div className="shrink-0 px-3 pb-2">
@@ -302,7 +389,13 @@ function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: 
                 selected ? "bg-todo text-on-type" : "bg-surface"
               }`}
             >
-              <span className={one === today && !selected ? "text-accent underline decoration-2" : ""}>
+              <span
+                className={
+                  one === today && !selected
+                    ? "text-accent underline decoration-2"
+                    : ""
+                }
+              >
                 {Number(one.slice(8))}
               </span>
               <Dots count={count} selected={selected} />
@@ -314,25 +407,50 @@ function Month({ day, today, on, onPick, onMove }: StripProps & { onMove: (day: 
   );
 }
 
-function WeekDay({ day, selected, children }: { day: string; selected: boolean; children: React.ReactNode[] }) {
+function WeekDay({
+  day,
+  selected,
+  children,
+}: {
+  day: string;
+  selected: boolean;
+  children: React.ReactNode[];
+}) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (selected) section.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   return (
     <section ref={section} className="border-b-2 border-rule py-2.5">
-      <h3 className={`font-display text-sm font-bold ${selected ? "w-fit rounded-chip bg-todo px-1.5 text-on-type" : ""}`}>
+      <h3
+        className={`font-display text-sm font-bold ${selected ? "w-fit rounded-chip bg-todo px-1.5 text-on-type" : ""}`}
+      >
         {dayText(day)}
       </h3>
-      {children.length > 0 ? <ul>{children}</ul> : <p className="text-sm opacity-75">Nothing planned</p>}
+      {children.length > 0 ? (
+        <ul>{children}</ul>
+      ) : (
+        <p className="text-sm opacity-75">Nothing planned</p>
+      )}
     </section>
   );
 }
 
-function TaskRow({ task, onPlan, onCheck }: { task: Task; onPlan: () => void; onCheck: () => void }) {
+function TaskRow({
+  task,
+  onPlan,
+  onCheck,
+}: {
+  task: Task;
+  onPlan: () => void;
+  onCheck: () => void;
+}) {
   return (
     <li className="flex items-center gap-2 border-t border-rule text-sm first:border-t-0">
-      <span aria-hidden className={`h-6 w-2 shrink-0 rounded-[3px] ${colorOf(task.note)}`} />
+      <span
+        aria-hidden
+        className={`h-6 w-2 shrink-0 rounded-[3px] ${colorOf(task.note)}`}
+      />
       <button
         type="button"
         title="Change the time"
@@ -342,9 +460,17 @@ function TaskRow({ task, onPlan, onCheck }: { task: Task; onPlan: () => void; on
         <span className="w-16 shrink-0 text-xs font-bold">
           {task.start === null ? "Any time" : timeText(task.start)}
         </span>
-        <span className={`truncate ${task.checked ? "line-through opacity-65" : ""}`}>{task.text}</span>
+        <span
+          className={`truncate ${task.checked ? "line-through opacity-65" : ""}`}
+        >
+          {task.text}
+        </span>
       </button>
-      <TickBox on={task.checked} label={`${task.text} is done`} onClick={onCheck} />
+      <TickBox
+        on={task.checked}
+        label={`${task.text} is done`}
+        onClick={onCheck}
+      />
     </li>
   );
 }
@@ -352,12 +478,28 @@ function TaskRow({ task, onPlan, onCheck }: { task: Task; onPlan: () => void; on
 function ClassRow({ one, onOpen }: { one: ClassTime; onOpen: () => void }) {
   return (
     <li className="flex items-center gap-2 border-t border-rule text-sm first:border-t-0">
-      <span aria-hidden className={`class-block h-6 w-2 shrink-0 rounded-[3px] border border-dashed border-ink ${noteColors[one.lesson.color]}`} />
-      <button type="button" title="Open the schedule" onClick={onOpen} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left">
-        <span className="w-16 shrink-0 text-xs font-bold">{timeText(one.start)}</span>
-        <span className={`truncate ${one.cancelled ? "line-through opacity-65" : ""}`}>
+      <span
+        aria-hidden
+        className={`class-block h-6 w-2 shrink-0 rounded-[3px] border border-dashed border-ink ${noteColors[one.lesson.color]}`}
+      />
+      <button
+        type="button"
+        title="Open the schedule"
+        onClick={onOpen}
+        className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        <span className="w-16 shrink-0 text-xs font-bold">
+          {timeText(one.start)}
+        </span>
+        <span
+          className={`truncate ${one.cancelled ? "line-through opacity-65" : ""}`}
+        >
           {one.lesson.subject}
-          <span className="opacity-75">{[one.room, one.cancelled ? "cancelled" : ""].filter(Boolean).map((part) => ` · ${part}`)}</span>
+          <span className="opacity-75">
+            {[one.room, one.cancelled ? "cancelled" : ""]
+              .filter(Boolean)
+              .map((part) => ` · ${part}`)}
+          </span>
         </span>
       </button>
     </li>
