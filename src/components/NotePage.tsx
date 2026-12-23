@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { CaseSensitive, Sparkles } from "lucide-react";
+import { CaseSensitive, Check, Copy, Sparkles } from "lucide-react";
+import { toText } from "../lib/noteText";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { useAi } from "../lib/ai";
 import { AiSheet } from "./AiSheet";
@@ -36,6 +37,7 @@ export function NotePage(props: PageProps) {
   const [planning, setPlanning] = useState<number | null>(null);
   const [studying, setStudying] = useState<StudyMode | null>(null);
   const [asking, setAsking] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   /** The page right after AI changes went in, while Undo is offered. */
   const [aiDoc, setAiDoc] = useState<PmNode | null>(null);
   const ai = useAi();
@@ -91,6 +93,36 @@ export function NotePage(props: PageProps) {
       clearTimeout(timer);
     };
   }, [editor, aiDoc]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  /** The title and the whole page as plain text, with lists and checkboxes kept readable. */
+  const copyAll = async () => {
+    const body = toText(editor.getJSON(), "txt");
+    const text = [titleInput.current?.value ?? note.title, body]
+      .filter((part) => part.trim())
+      .join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("yes");
+    } catch {
+      // Older webviews: copy through a hidden text box.
+      const box = document.createElement("textarea");
+      box.value = text;
+      box.setAttribute("readonly", "");
+      box.style.position = "fixed";
+      box.style.opacity = "0";
+      document.body.append(box);
+      box.select();
+      const done = document.execCommand("copy");
+      box.remove();
+      setCopied(done ? "yes" : "no");
+    }
+  };
 
   const convert = async () => {
     await saveNow();
@@ -152,6 +184,24 @@ export function NotePage(props: PageProps) {
               onClick={() => setAsking(true)}
             />
           )}
+          <IconButton
+            icon={copied === "yes" ? Check : Copy}
+            label={
+              copied === "yes"
+                ? "Copied"
+                : copied === "no"
+                  ? "Could not copy"
+                  : "Copy the whole neote"
+            }
+            onClick={() => void copyAll()}
+          />
+          <span role="status" className="sr-only">
+            {copied === "yes"
+              ? "Copied"
+              : copied === "no"
+                ? "Could not copy"
+                : ""}
+          </span>
           <IconButton
             icon={CaseSensitive}
             label={showFormat ? "Hide formatting" : "Show formatting"}

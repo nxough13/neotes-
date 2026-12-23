@@ -171,3 +171,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 ## 1.13.0 (2026-12-23)
 
 - AI help, off until turned on in Settings. The sparkle button on a neote offers Fix grammar (the highlighted text, or the whole neote) and Tidy up (plain notes only: headings, lists and to-dos). Both show a preview first: Fix grammar marks each change, with Use this or Keep mine per line, and Use all; Tidy up is used or cancelled whole. After changes go in, an Undo button shows. Works in English, Tagalog and Taglish (Cloudflare Workers AI, SEA-LION model). Needs sign-in; 10 uses a day per person, counted on the server, starting again at midnight UTC; errors are not counted; about 1,000 words per use. Passwords, Words and Schedule neotes have no AI button.
+
+## 1.14.0 (2026-12-23)
+
+- Copy button beside Aa on a neote: copies the title and the whole page as plain text, with checkboxes as [ ] and [x] and lists as - items. A tick shows it worked.
+- Your own AI key, in Settings, AI help: Gemini (a key from aistudio.google.com) or Cloudflare (Account ID and a Workers AI API token). Kept on that device only, not synced and not in backups; passed through the Neotes server to the AI and not kept. Not counted in the 10 a day, and works without signing in.
+- Gemini as the backup: when the shared Cloudflare AI is used up for the day, Neotes asks once a day before using Gemini, saying Google may keep and read the text. Still counts in the 10 a day. Off until the owner saves a Gemini key on Cloudflare: npx wrangler secret put GEMINI_KEY. Model: gemini-flash-lite-latest.

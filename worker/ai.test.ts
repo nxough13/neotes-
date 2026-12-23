@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
-import { fixLines, tidy, type AiRun } from "./ai";
+import { fixLines, tidy, type Ask } from "./ai";
 
 const answering =
-  (text: string): AiRun =>
-  async () => ({ response: text });
+  (text: string): Ask =>
+  async () =>
+    text;
 
 test("fixed lines come back in their places, empty lines untouched", async () => {
   const run = answering("[1] I went home.\n[3] Bumili ako ng gulay.");

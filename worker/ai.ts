@@ -30,6 +30,16 @@ export type AiRun = (
   choices?: { message?: { content?: unknown } }[];
 }>;
 
+/** One question to an AI: its instructions, and the person's text. Returns the answer. */
+export type Ask = (system: string, text: string) => Promise<string>;
+
+/** A person's own key that was turned down, or whose own limit ran out. Told to them as it is. */
+export class KeyProblem extends Error {
+  constructor(public problem: "key-rejected" | "key-limit") {
+    super(problem);
+  }
+}
+
 const answerOf = (result: Awaited<ReturnType<AiRun>>) => {
   const answer = result.response ?? result.choices?.[0]?.message?.content;
   if (typeof answer !== "string" || !answer.trim())
@@ -37,26 +47,96 @@ const answerOf = (result: Awaited<ReturnType<AiRun>>) => {
   return answer;
 };
 
-const ask = async (run: AiRun, system: string, text: string) =>
-  answerOf(
-    await run(AI_MODEL, {
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: text },
-      ],
-      max_tokens: 3000,
-      temperature: 0.2,
-    }),
-  );
+const chat = (system: string, text: string) => ({
+  messages: [
+    { role: "system", content: system },
+    { role: "user", content: text },
+  ],
+  max_tokens: 3000,
+  temperature: 0.2,
+});
+
+/** The owner's free Workers AI allowance, shared by everyone signed in. */
+export const sharedCloudflare =
+  (run: AiRun): Ask =>
+  async (system, text) =>
+    answerOf(await run(AI_MODEL, chat(system, text)));
+
+const keyCheck = (response: Response) => {
+  if (response.status === 401 || response.status === 403)
+    throw new KeyProblem("key-rejected");
+  if (response.status === 429) throw new KeyProblem("key-limit");
+  if (!response.ok) throw new Error(`The AI said ${response.status}`);
+};
+
+/** A person's own Cloudflare account: its ID and an API token allowed to use Workers AI. */
+export const ownCloudflare =
+  (account: string, token: string): Ask =>
+  async (system, text) => {
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${AI_MODEL}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(chat(system, text)),
+      },
+    );
+    // A wrong account ID also comes back as not found or bad request.
+    if (response.status === 400 || response.status === 404)
+      throw new KeyProblem("key-rejected");
+    keyCheck(response);
+    const body = (await response.json()) as {
+      result?: Awaited<ReturnType<AiRun>>;
+    };
+    return answerOf(body.result ?? {});
+  };
+
+/** Google's Gemini, with the owner's key as the backup, or a person's own key. */
+export const gemini =
+  (key: string, model: string): Ask =>
+  async (system, text) => {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 8000 },
+        }),
+      },
+    );
+    if (response.status === 400) {
+      const body = await response.text();
+      if (/API key|API_KEY/i.test(body)) throw new KeyProblem("key-rejected");
+      throw new Error(`Gemini said 400: ${body.slice(0, 200)}`);
+    }
+    keyCheck(response);
+    const body = (await response.json()) as {
+      candidates?: {
+        content?: { parts?: { text?: string; thought?: boolean }[] };
+      }[];
+    };
+    const answer = (body.candidates?.[0]?.content?.parts ?? [])
+      .filter((part) => !part.thought)
+      .map((part) => part.text ?? "")
+      .join("");
+    if (!answer.trim()) throw new Error("Gemini gave no answer");
+    return answer;
+  };
 
 /** Each line fixed, in the same order. Throws when the answer does not line up, so it is not counted. */
-export async function fixLines(run: AiRun, lines: string[]) {
+export async function fixLines(ask: Ask, lines: string[]) {
   const asked = lines
     .map((line, index) => (line.trim() ? `[${index + 1}] ${line}` : ""))
     .filter(Boolean)
     .join("\n");
   const fixed = new Map<number, string>();
-  for (const line of (await ask(run, GRAMMAR, asked)).split("\n")) {
+  for (const line of (await ask(GRAMMAR, asked)).split("\n")) {
     const match = /^\s*\[(\d+)\]\s?(.*)$/.exec(line);
     if (match) fixed.set(Number(match[1]) - 1, match[2].trimEnd());
   }
@@ -69,8 +149,8 @@ export async function fixLines(run: AiRun, lines: string[]) {
   });
 }
 
-export async function tidy(run: AiRun, text: string) {
-  return (await ask(run, TIDY, text))
+export async function tidy(ask: Ask, text: string) {
+  return (await ask(TIDY, text))
     .replace(/^\s*```[a-z]*\s*\n/i, "")
     .replace(/\n\s*```\s*$/, "")
     .trim();

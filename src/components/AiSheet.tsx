@@ -6,6 +6,8 @@ import {
   AI_LONGEST,
   AI_PER_DAY,
   AiProblem,
+  allowGeminiToday,
+  AskForGemini,
   diffWords,
   editsFor,
   fixGrammar,
@@ -32,7 +34,8 @@ type Stage =
   | { kind: "working"; what: string }
   | { kind: "grammar"; doc: PmNode; items: Item[] }
   | { kind: "tidy"; doc: PmNode; page: JSONContent }
-  | { kind: "problem"; text: string };
+  | { kind: "problem"; text: string }
+  | { kind: "gemini"; again: () => void };
 
 type Props = {
   note: Note;
@@ -44,7 +47,8 @@ type Props = {
 
 /** Fix grammar and Tidy up: nothing changes until the person picks what to use. */
 export function AiSheet({ note, editor, onClose, onApplied }: Props) {
-  const { left } = useAi();
+  const { left, own } = useAi();
+  const noUses = left === 0 && !own;
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
   // What was highlighted when the sheet opened.
   const [range] = useState(() => {
@@ -56,14 +60,16 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
     void refreshLeft();
   }, []);
 
-  const failed = (error: unknown) =>
-    setStage({
-      kind: "problem",
-      text:
-        error instanceof AiProblem
-          ? error.message
-          : "Something went wrong. Try again later.",
-    });
+  const failed = (error: unknown, again?: () => void) =>
+    error instanceof AskForGemini && again
+      ? setStage({ kind: "gemini", again })
+      : setStage({
+          kind: "problem",
+          text:
+            error instanceof AiProblem
+              ? error.message
+              : "Something went wrong. Try again later.",
+        });
 
   const fix = async () => {
     const doc = editor.state.doc;
@@ -88,7 +94,7 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
         .filter((item) => item.fixed !== item.segment.text);
       setStage({ kind: "grammar", doc, items });
     } catch (error) {
-      failed(error);
+      failed(error, () => void fix());
     }
   };
 
@@ -111,7 +117,7 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
         page: pageFromMarkdown(await tidyUp(text)),
       });
     } catch (error) {
-      failed(error);
+      failed(error, () => void tidy());
     }
   };
 
@@ -155,8 +161,9 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
     onClose();
   };
 
-  const leftText =
-    left === null
+  const leftText = own
+    ? `Using your own ${own.provider === "gemini" ? "Gemini" : "Cloudflare"} key. It is not counted in the ${AI_PER_DAY} a day.`
+    : left === null
       ? null
       : left === 0
         ? `No AI uses left today. They start again at ${resetTime()}.`
@@ -169,7 +176,7 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
           <button
             type="button"
             autoFocus
-            disabled={left === 0}
+            disabled={noUses}
             onClick={() => void fix()}
             className={`${button} bg-todo text-left text-on-type`}
           >
@@ -183,7 +190,7 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
           {canTidy(note) && (
             <button
               type="button"
-              disabled={left === 0}
+              disabled={noUses}
               onClick={() => void tidy()}
               className={`${button} bg-surface text-left`}
             >
@@ -195,9 +202,46 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
           )}
           {leftText && <p className="text-sm font-bold">{leftText}</p>}
           <p className="text-sm">
-            Each try uses one, even if you cancel. Your text goes to
-            Cloudflare's AI only to get the answer, and is not kept.
+            {own
+              ? own.provider === "gemini"
+                ? "Your text goes to Google's Gemini with your key. Free Gemini keys let Google use it to improve its products."
+                : "Your text goes to Cloudflare's AI with your key, only to get the answer."
+              : "Each try uses one, even if you cancel. Your text goes to Cloudflare's AI only to get the answer, and is not kept."}
           </p>
+        </div>
+      )}
+
+      {stage.kind === "gemini" && (
+        <div className="flex flex-col gap-3">
+          <p>
+            The shared free AI is used up for today. Neotes can use Google's
+            Gemini instead until it starts again at {resetTime()}.
+          </p>
+          <p className="text-sm">
+            Google's free Gemini may keep your text to improve its products, and
+            people at Google may read it. Don't use it for anything private. It
+            still counts as one of your {AI_PER_DAY} a day.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                allowGeminiToday();
+                stage.again();
+              }}
+              className={`${button} bg-todo text-on-type`}
+            >
+              Use Gemini today
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className={`${button} bg-surface`}
+            >
+              Not now
+            </button>
+          </div>
         </div>
       )}
 

@@ -11,8 +11,28 @@ export const AI_PER_DAY = 10;
 /** About 1,000 words, as on the server. */
 export const AI_LONGEST = 8000;
 
-type Store = { on: boolean; left: number | null };
-let store: Store = { on: globalThis.localStorage?.getItem(ON_KEY) === "on", left: null };
+/** A person's own AI key. It stays in this device's storage: never synced, never in backups. */
+export type OwnKey =
+  | { provider: "gemini"; key: string }
+  | { provider: "cloudflare"; key: string; account: string };
+const OWN_KEY = "neotes-ai-own-key";
+/** The UTC day the person said yes to Gemini as the backup. */
+const GEMINI_OK_KEY = "neotes-ai-gemini-ok";
+
+const readOwn = (): OwnKey | null => {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(OWN_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+};
+
+type Store = { on: boolean; left: number | null; own: OwnKey | null };
+let store: Store = {
+  on: globalThis.localStorage?.getItem(ON_KEY) === "on",
+  left: null,
+  own: readOwn(),
+};
 const listeners = new Set<() => void>();
 const set = (changes: Partial<Store>) => {
   store = { ...store, ...changes };
@@ -33,6 +53,12 @@ export function setAiOn(on: boolean) {
   set({ on });
 }
 
+export function setOwnKey(own: OwnKey | null) {
+  if (own) localStorage.setItem(OWN_KEY, JSON.stringify(own));
+  else localStorage.removeItem(OWN_KEY);
+  set({ own });
+}
+
 /** When the day's uses start again: midnight UTC, in the person's own time. */
 export function resetTime(now = new Date()) {
   const next = new Date(now);
@@ -40,28 +66,53 @@ export function resetTime(now = new Date()) {
   return next.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+const today = () => new Date().toISOString().slice(0, 10);
+export const geminiOkToday = () =>
+  localStorage.getItem(GEMINI_OK_KEY) === today();
+export const allowGeminiToday = () =>
+  localStorage.setItem(GEMINI_OK_KEY, today());
+
 /** Something to tell the person; it did not use up one of the day's uses unless it says so. */
 export class AiProblem extends Error {}
+/** The shared AI ran out for today, and Gemini could step in if the person says yes. */
+export class AskForGemini extends Error {}
+
+const NOT_USED = "This did not use up a use.";
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
+  const own = body.task === "left" ? null : store.own;
   const token = signInToken();
-  if (!token)
-    throw new AiProblem("Sign in under Settings, Sync, to use AI help.");
+  if (!token && !own)
+    throw new AiProblem(
+      "Sign in under Settings, Sync, to use AI help, or add your own key under AI help.",
+    );
   let response: Response;
   try {
     response = await fetch(`${SERVER}/api/ai`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify(
+        own ? { ...body, own } : { ...body, gemini: geminiOkToday() },
+      ),
     });
   } catch {
     throw new AiProblem(
-      "No connection. AI help needs the internet. This did not use up a use.",
+      `No connection. AI help needs the internet. ${NOT_USED}`,
     );
   }
+  const problem = response.headers.get("X-Neotes-Problem");
+  if (problem === "ask-gemini") throw new AskForGemini();
+  if (problem === "key-rejected")
+    throw new AiProblem(
+      "Your own key was not accepted. Check it in Settings, AI help.",
+    );
+  if (problem === "key-limit")
+    throw new AiProblem(
+      "Your own key's limit is used up for now. Try again later, or remove it in Settings to use the shared AI.",
+    );
   if (response.status === 429) {
     set({ left: 0 });
     throw new AiProblem(
@@ -76,10 +127,10 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
     );
   if (!response.ok)
     throw new AiProblem(
-      "The AI is not available right now. Try again later. This did not use up a use.",
+      `The AI is not available right now. Try again later. ${own ? "" : NOT_USED}`.trim(),
     );
-  const answer = (await response.json()) as T & { left: number };
-  set({ left: answer.left });
+  const answer = (await response.json()) as T & { left?: number };
+  if (typeof answer.left === "number") set({ left: answer.left });
   return answer;
 }
 

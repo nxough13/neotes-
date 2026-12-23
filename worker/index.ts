@@ -12,8 +12,13 @@ import {
   AI_PER_DAY,
   aiDay,
   fixLines,
+  gemini,
+  KeyProblem,
+  ownCloudflare,
+  sharedCloudflare,
   tidy,
   type AiRun,
+  type Ask,
 } from "./ai";
 
 type D1Result<T> = { results: T[] };
@@ -26,13 +31,15 @@ type D1 = {
   prepare(query: string): D1Statement;
   batch(statements: D1Statement[]): Promise<unknown>;
 };
-type Env = {
+export type Env = {
   DB: D1;
   ASSETS: { fetch(request: Request): Promise<Response> };
   VAPID_PRIVATE: string;
   SUPABASE_URL: string;
   SUPABASE_KEY: string;
   AI: { run: AiRun };
+  /** The owner's Gemini key, the backup when the shared Cloudflare AI runs out. Not set yet is fine. */
+  GEMINI_KEY?: string;
 };
 
 /** An alert as the app sends it: `key` stays the same for the same reminder at the same time. */
@@ -56,6 +63,7 @@ const cors = (request: Request) => {
         "Access-Control-Allow-Origin": origin,
         "Access-Control-Allow-Methods": "POST, PUT, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Expose-Headers": "X-Neotes-Problem",
         "Access-Control-Max-Age": "86400",
         Vary: "Origin",
       }
@@ -78,16 +86,17 @@ const text = (value: unknown, longest: number) =>
   typeof value === "string" ? value.slice(0, longest) : "";
 
 async function api(request: Request, env: Env, path: string) {
-  const person = await personOf(request, env);
-  if (!person) return new Response("Sign in first", { status: 401 });
   const input = (await request.json().catch(() => null)) as Record<
     string,
     unknown
   > | null;
   if (!input) return new Response("Bad request", { status: 400 });
-
+  // With their own key, people need not sign in.
   if (path === "/api/ai" && request.method === "POST")
-    return useAi(env, person, input);
+    return useAi(env, await personOf(request, env), input);
+
+  const person = await personOf(request, env);
+  if (!person) return new Response("Sign in first", { status: 401 });
 
   if (path === "/api/subscribe" && request.method === "POST") {
     const keys = (input.keys ?? {}) as Record<string, unknown>;
@@ -157,36 +166,105 @@ const usesToday = async (env: Env, person: string, day: string) =>
   ).results[0]?.count ?? 0;
 
 /** One use of Fix grammar or Tidy up, or with task "left" just the uses left today. */
-async function useAi(env: Env, person: string, input: Record<string, unknown>) {
-  const day = aiDay(Date.now());
-  const used = await usesToday(env, person, day);
-  const left = Math.max(0, AI_PER_DAY - used);
-  if (input.task === "left") return Response.json({ left });
-  if (left === 0) return new Response("No AI uses left today", { status: 429 });
-
-  const lines =
+/** What to do, from the app: Fix grammar's lines or Tidy up's text. Null when it makes no sense. */
+function jobOf(
+  input: Record<string, unknown>,
+): { lines: string[] } | { text: string } | null {
+  if (
     input.task === "grammar" &&
     Array.isArray(input.lines) &&
     input.lines.every((line) => typeof line === "string")
-      ? (input.lines as string[])
-      : null;
-  const tidyText =
-    input.task === "tidy" && typeof input.text === "string" ? input.text : null;
-  const size = lines ? lines.join("\n").length : (tidyText?.length ?? 0);
-  if ((!lines && !tidyText) || size === 0)
-    return new Response("Bad request", { status: 400 });
-  if (size > AI_LONGEST || (lines && lines.length > 400))
-    return new Response("Too long", { status: 413 });
+  )
+    return { lines: input.lines as string[] };
+  if (input.task === "tidy" && typeof input.text === "string")
+    return { text: input.text };
+  return null;
+}
+
+const runJob = async (
+  ask: Ask,
+  job: { lines: string[] } | { text: string },
+): Promise<{ lines: string[] } | { text: string }> =>
+  "lines" in job
+    ? { lines: await fixLines(ask, job.lines) }
+    : { text: await tidy(ask, job.text) };
+
+/** A problem the app explains to the person. */
+const problem = (status: number, name: string, text: string) =>
+  new Response(text, { status, headers: { "X-Neotes-Problem": name } });
+
+/** Google keeps "latest" pointing at its current free Flash-Lite model. */
+const GEMINI_MODEL = "gemini-flash-lite-latest";
+
+/**
+ * One use of Fix grammar or Tidy up, or with task "left" just the uses left today. With the
+ * person's own key nothing is counted, and the key is only passed on to its AI, never kept.
+ */
+export async function useAi(
+  env: Env,
+  person: string | null,
+  input: Record<string, unknown>,
+) {
+  const job = jobOf(input);
+  if (input.task !== "left") {
+    if (!job) return new Response("Bad request", { status: 400 });
+    const size = "lines" in job ? job.lines.join("\n").length : job.text.length;
+    if (size === 0) return new Response("Bad request", { status: 400 });
+    if (size > AI_LONGEST || ("lines" in job && job.lines.length > 400))
+      return problem(413, "too-long", "Too long");
+  }
+
+  const own = (input.own ?? null) as Record<string, unknown> | null;
+  if (own && job) {
+    const key = text(own.key, 300).trim();
+    const account = text(own.account, 100).trim();
+    const ask =
+      own.provider === "gemini" && key
+        ? gemini(key, GEMINI_MODEL)
+        : own.provider === "cloudflare" && key && account
+          ? ownCloudflare(account, key)
+          : null;
+    if (!ask) return problem(400, "key-rejected", "Key missing");
+    try {
+      return Response.json({ ...(await runJob(ask, job)), by: "own" });
+    } catch (error) {
+      if (error instanceof KeyProblem)
+        return problem(
+          error.problem === "key-limit" ? 429 : 403,
+          error.problem,
+          "Key problem",
+        );
+      console.error(error);
+      return problem(503, "busy", "The AI is not available right now");
+    }
+  }
+
+  if (!person) return problem(401, "sign-in", "Sign in first");
+  const day = aiDay(Date.now());
+  const left = Math.max(0, AI_PER_DAY - (await usesToday(env, person, day)));
+  if (input.task === "left")
+    return Response.json({ left, backup: Boolean(env.GEMINI_KEY) });
+  if (left === 0) return problem(429, "limit", "No AI uses left today");
 
   let answer: { lines: string[] } | { text: string };
+  let by = "cloudflare";
   try {
-    answer = lines
-      ? { lines: await fixLines(env.AI.run.bind(env.AI), lines) }
-      : { text: await tidy(env.AI.run.bind(env.AI), tidyText!) };
+    answer = await runJob(sharedCloudflare(env.AI.run.bind(env.AI)), job!);
   } catch (error) {
     // Errors, and the shared allowance running out, are not counted.
     console.error(error);
-    return new Response("The AI is not available right now", { status: 503 });
+    if (!env.GEMINI_KEY)
+      return problem(503, "busy", "The AI is not available right now");
+    // Google's free Gemini may use the text, so the person says yes first.
+    if (input.gemini !== true)
+      return problem(503, "ask-gemini", "The shared AI is used up for today");
+    try {
+      answer = await runJob(gemini(env.GEMINI_KEY, GEMINI_MODEL), job!);
+      by = "gemini";
+    } catch (error) {
+      console.error(error);
+      return problem(503, "busy", "The AI is not available right now");
+    }
   }
   await env.DB.prepare(
     "INSERT INTO ai_uses (user_id, day, count) VALUES (?, ?, 1) " +
@@ -194,7 +272,7 @@ async function useAi(env: Env, person: string, input: Record<string, unknown>) {
   )
     .bind(person, day)
     .run();
-  return Response.json({ ...answer, left: left - 1 });
+  return Response.json({ ...answer, left: left - 1, by });
 }
 
 /** Sends what is due, once a minute. */
