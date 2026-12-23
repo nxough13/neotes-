@@ -177,3 +177,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Copy button beside Aa on a neote: copies the title and the whole page as plain text, with checkboxes as [ ] and [x] and lists as - items. A tick shows it worked.
 - Your own AI key, in Settings, AI help: Gemini (a key from aistudio.google.com) or Cloudflare (Account ID and a Workers AI API token). Kept on that device only, not synced and not in backups; passed through the Neotes server to the AI and not kept. Not counted in the 10 a day, and works without signing in.
 - Gemini as the backup: when the shared Cloudflare AI is used up for the day, Neotes asks once a day before using Gemini, saying Google may keep and read the text. Still counts in the 10 a day. Off until the owner saves a Gemini key on Cloudflare: npx wrangler secret put GEMINI_KEY. Model: gemini-flash-lite-latest.
+
+## 1.15.0 (2026-12-23)
+
+- Make flashcards (AI help on a Reviewer): the AI finds words and meanings copied word for word from the Reviewer. Each can be kept, changed or unticked. Kept as written, they are highlighted in place like the Highlighter does; changed ones are added at the end as "word :: meaning" lines. Words that are flashcards already are left out. Undo afterwards.
+- Sort with AI (Quick capture page): suggests a neote, or a new Note, for each line not added yet. Each can be changed or skipped, then Add N lines. Lines stay on the page marked as added. Undo takes the lines back out of the neotes and removes new Notes it made. The AI gets the lines and up to 60 neote titles; Passwords and Words neotes are never sent.
+- On a phone the neote buttons no longer run off the screen: the kind label hides below 440px wide.

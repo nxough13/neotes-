@@ -158,3 +158,137 @@ export async function tidy(ask: Ask, text: string) {
 
 /** The day the uses count for. Cloudflare's allowance starts again at midnight UTC too. */
 export const aiDay = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+const CARDS =
+  "You make flashcards from study notes. The notes have numbered lines like [1] ... " +
+  "Find each term and its definition or meaning. Reply with one line per flashcard, exactly like: " +
+  "TERM => MEANING " +
+  "where TERM (a word or short phrase) and MEANING are each copied exactly, letter for letter, from the notes. " +
+  "The meaning is often on the same line or the next one. Keep the notes' language; do not translate or reword. " +
+  "Only real terms with meanings; skip headings and plain sentences. At most 30 flashcards. No other text.";
+
+export type CardFound = {
+  termLine: number;
+  term: string;
+  meaningLine: number;
+  meaning: string;
+};
+
+/** Flashcards copied from the lines themselves; anything not found word for word is dropped. */
+export async function findCards(ask: Ask, lines: string[]) {
+  const asked = lines
+    .map((line, index) => (line.trim() ? `[${index + 1}] ${line}` : ""))
+    .filter(Boolean)
+    .join("\n");
+  const cards: CardFound[] = [];
+  const seen = new Set<string>();
+  const strip = (text: string) =>
+    text.replace(/^["'*\s]+|["'*\s]+$/g, "").trim();
+  const lineWith = (text: string, order: number[]) =>
+    order.find((at) => lines[at]?.includes(text)) ?? -1;
+  for (const line of (await ask(CARDS, asked)).split("\n")) {
+    const match =
+      /^\s*(?:\[(\d+)\])?\s*(.+?)\s*=>\s*(?:\[(\d+)\])?\s*(.+?)\s*$/.exec(line);
+    if (!match) continue;
+    const term = strip(match[2]);
+    const meaning = strip(match[4]).replace(/[.;,]+$/, "");
+    if (!term || !meaning) continue;
+    // A "term" that holds its meaning, or the other way round, is a sentence, not a card.
+    const a = term.toLowerCase();
+    const b = meaning.toLowerCase();
+    if (a.includes(b) || b.includes(a) || term.length > 80) continue;
+    const given = match[1] ? Number(match[1]) - 1 : -1;
+    const all = lines.map((_, index) => index);
+    const termLine = lineWith(term, [given, ...all]);
+    if (termLine < 0) continue;
+    const meaningGiven = match[3] ? Number(match[3]) - 1 : -1;
+    const meaningLine = lineWith(meaning, [
+      meaningGiven,
+      termLine,
+      termLine + 1,
+      termLine + 2,
+    ]);
+    if (meaningLine < 0 || seen.has(a)) continue;
+    seen.add(a);
+    cards.push({ termLine, term, meaningLine, meaning });
+  }
+  return cards.slice(0, 30);
+}
+
+const SORT =
+  "You help sort quick notes into the person's notebooks. First comes a numbered list of NOTEBOOKS " +
+  "(title and kind), then numbered LINES. For each line choose the notebook it fits best, by its number, " +
+  "or 0 when the line is about a different topic than every notebook (it will become a new note). " +
+  "Match by meaning: shopping goes with groceries, payments with bills, school with school notes. " +
+  "Reply one line per line, exactly like: " +
+  "[line number] => notebook number. No other text.";
+
+/** For each line, the index of the place it fits, or -1 for a new Note, or null when the AI left it out. */
+export async function sortLines(ask: Ask, lines: string[], places: string[]) {
+  const asked =
+    "NOTEBOOKS:\n" +
+    places.map((place, index) => `${index + 1}. ${place}`).join("\n") +
+    "\n\nLINES:\n" +
+    lines.map((line, index) => `[${index + 1}] ${line}`).join("\n");
+  const picks: (number | null)[] = lines.map(() => null);
+  for (const line of (await ask(SORT, asked)).split("\n")) {
+    const match = /^\s*\[?(\d+)\]?\s*=>\s*(\d+)/.exec(line);
+    if (!match) continue;
+    const at = Number(match[1]) - 1;
+    const place = Number(match[2]);
+    if (at < 0 || at >= lines.length || place > places.length) continue;
+    picks[at] = place === 0 ? -1 : place - 1;
+  }
+  if (picks.every((pick) => pick === null))
+    throw new Error("The AI gave no places");
+  return picks;
+}
+
+export type Job =
+  | { task: "grammar"; lines: string[] }
+  | { task: "tidy"; text: string }
+  | { task: "cards"; lines: string[] }
+  | { task: "sort"; lines: string[]; places: string[] };
+
+const strings = (value: unknown, most: number) =>
+  Array.isArray(value) &&
+  value.length <= most &&
+  value.every((one) => typeof one === "string")
+    ? (value as string[])
+    : null;
+
+/** What the app asked for, or null when it makes no sense. */
+export function jobOf(input: Record<string, unknown>): Job | null {
+  const lines = strings(input.lines, 400);
+  if ((input.task === "grammar" || input.task === "cards") && lines)
+    return { task: input.task, lines };
+  if (input.task === "tidy" && typeof input.text === "string")
+    return { task: "tidy", text: input.text };
+  const places = strings(input.places, 80);
+  if (input.task === "sort" && lines && lines.length <= 100 && places?.length)
+    return {
+      task: "sort",
+      lines,
+      places: places.map((place) => place.slice(0, 120)),
+    };
+  return null;
+}
+
+export const jobSize = (job: Job) =>
+  job.task === "tidy"
+    ? job.text.length
+    : job.lines.join("\n").length +
+      (job.task === "sort" ? job.places.join("\n").length : 0);
+
+export async function runJob(ask: Ask, job: Job) {
+  switch (job.task) {
+    case "grammar":
+      return { lines: await fixLines(ask, job.lines) };
+    case "tidy":
+      return { text: await tidy(ask, job.text) };
+    case "cards":
+      return { cards: await findCards(ask, job.lines) };
+    case "sort":
+      return { picks: await sortLines(ask, job.lines, job.places) };
+  }
+}

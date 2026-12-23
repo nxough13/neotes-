@@ -46,7 +46,7 @@ export function markAdded(
   );
 }
 
-const isAdded = (doc: DocNode, from: number, to: number) => {
+export const isAdded = (doc: DocNode, from: number, to: number) => {
   let all = true;
   let any = false;
   doc.nodesBetween(from, to, (node) => {

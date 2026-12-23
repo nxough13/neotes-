@@ -117,14 +117,17 @@ export function PageFrame({
           <div className="flex items-center gap-2 pb-3">
             <p
               role="status"
-              className="mr-auto flex items-center gap-1.5 text-xs font-medium uppercase"
+              className="mr-auto flex min-w-0 items-center gap-1.5 text-xs font-medium uppercase"
             >
-              {noteTypes[note.type].label}
+              {/* On a phone the buttons need the room; the tab's color shows the kind. */}
+              <span className="hidden min-[440px]:inline">
+                {noteTypes[note.type].label}
+              </span>
               <span
                 aria-hidden
-                className={`size-2.5 rounded-full border-[1.5px] border-ink ${status === "saved" ? "bg-reviewer" : "bg-accent"}`}
+                className={`size-2.5 shrink-0 rounded-full border-[1.5px] border-ink ${status === "saved" ? "bg-reviewer" : "bg-accent"}`}
               />
-              {message || statusText[status]}
+              <span className="truncate">{message || statusText[status]}</span>
             </p>
             {buttons}
             <IconButton

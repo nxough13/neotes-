@@ -2,11 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Check, FilePlus2, Plus, Search } from "lucide-react";
+import { Check, FilePlus2, Plus, Search, Sparkles } from "lucide-react";
+import type { JSONContent } from "@tiptap/react";
+import { useAi } from "../lib/ai";
+import { captureToNote } from "../lib/capture";
+import { createNote, db, deleteForever, updateNote } from "../lib/db";
+import { SortSheet, type Sorted } from "./SortSheet";
 import { AnimatePresence } from "motion/react";
 import { extensionsFor } from "../editor/extensions";
 import {
   CaptureLines,
+  isAdded,
   markAdded,
   removeFromPage,
   type Line,
@@ -46,6 +52,16 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
     line: Line;
     x: number;
     y: number;
+  } | null>(null);
+  const ai = useAi();
+  /** The lines being sorted with AI, while the sheet is open. */
+  const [sorting, setSorting] = useState<Line[] | null>(null);
+  /** How to take back the last AI sort: the pages as they were, and the new Notes it made. */
+  const [sortUndo, setSortUndo] = useState<{
+    count: number;
+    before: Map<string, JSONContent | null>;
+    created: string[];
+    quick: JSONContent;
   } | null>(null);
   const actions = useRef({
     add: (line: Line) => setAdding(line),
@@ -120,6 +136,58 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
     }
   };
 
+  /** Lines with text that were not added anywhere yet. */
+  const unsorted = () => {
+    const lines: Line[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true;
+      const from = pos + 1;
+      const to = from + node.content.size;
+      const text = node.textContent.trim();
+      if (text && !isAdded(editor.state.doc, from, to))
+        lines.push({ from, to, text });
+      return false;
+    });
+    return lines;
+  };
+
+  const useSort = async (rows: Sorted[]) => {
+    setSorting(null);
+    await saveNow();
+    const before = new Map<string, JSONContent | null>();
+    const created: string[] = [];
+    const quick = editor.getJSON();
+    for (const { line, target } of rows) {
+      try {
+        if (target === "new") {
+          const { title, content } = captureToNote(line.text);
+          const id = await createNote("note");
+          await updateNote(id, { title, content });
+          created.push(id);
+          markAdded(editor, line, id, title || "a new Note");
+        } else {
+          if (!before.has(target))
+            before.set(target, (await db.notes.get(target))?.content ?? null);
+          const title = await saveCapture(line.text, target);
+          markAdded(editor, line, target, title);
+        }
+      } catch {
+        // A neote deleted meanwhile: the line stays as it was.
+      }
+    }
+    setAdded(null);
+    setSortUndo({ count: rows.length, before, created, quick });
+  };
+
+  const undoSort = async () => {
+    const undo = sortUndo!;
+    setSortUndo(null);
+    for (const [id, content] of undo.before) await updateNote(id, { content });
+    if (undo.created.length) await deleteForever(undo.created);
+    editor.commands.setContent(undo.quick);
+    saveSoon(QUICK_ID, { content: undo.quick });
+  };
+
   const empty = !note?.content || !editor.getText().trim();
 
   return (
@@ -134,6 +202,20 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
               ? "Ctrl+Alt+J jots here from anywhere"
               : "Jot things down, sort them later"}
           </span>
+          {ai.on && !empty && (
+            <button
+              type="button"
+              onClick={() => {
+                const lines = unsorted();
+                if (lines.length) setSorting(lines);
+                else setSortUndo(null);
+              }}
+              className="ml-auto flex shrink-0 items-center gap-1.5 self-center rounded-button border-2 border-ink px-2.5 py-1 text-sm font-bold"
+            >
+              <Sparkles size={14} strokeWidth={2.6} aria-hidden />
+              Sort with AI
+            </button>
+          )}
         </div>
         <form
           className="flex gap-2"
@@ -175,6 +257,32 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
           />
         </div>
       </div>
+
+      {sortUndo && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-t-2 border-ink px-4 py-1.5 text-sm"
+        >
+          <Check size={15} strokeWidth={3} aria-hidden className="shrink-0" />
+          <span className="mr-auto truncate">
+            Added {sortUndo.count} line{sortUndo.count === 1 ? "" : "s"}
+          </span>
+          <button
+            type="button"
+            onClick={() => void undoSort()}
+            className="shrink-0 rounded-button border-2 border-ink px-2 py-0.5 font-bold"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortUndo(null)}
+            className="shrink-0 underline"
+          >
+            OK
+          </button>
+        </div>
+      )}
 
       {added && (
         <div
@@ -229,6 +337,15 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
         )}
 
       <AnimatePresence>
+        {sorting && (
+          <SortSheet
+            key="sort"
+            lines={sorting}
+            notes={notes}
+            onUse={(rows) => void useSort(rows)}
+            onClose={() => setSorting(null)}
+          />
+        )}
         {adding && (
           <PickNeote
             key="pick"

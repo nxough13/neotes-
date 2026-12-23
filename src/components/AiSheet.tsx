@@ -11,6 +11,8 @@ import {
   diffWords,
   editsFor,
   fixGrammar,
+  makeCards,
+  type FoundCard,
   pageFromMarkdown,
   refreshLeft,
   resetTime,
@@ -20,6 +22,8 @@ import {
   type Segment,
 } from "../lib/ai";
 import { Sheet } from "./Sheet";
+import { cardsOf } from "../lib/study";
+import { markMeaning, markTerm, newHighlightId } from "../editor/studyMarks";
 
 const button =
   "rounded-button border-2 border-ink px-3 py-2 font-bold disabled:opacity-50";
@@ -28,12 +32,19 @@ const button =
 export const canTidy = (note: Note) =>
   note.type === "note" || note.type === "blank";
 
+type CardItem = {
+  found: FoundCard;
+  term: string;
+  meaning: string;
+  use: boolean;
+};
 type Item = { segment: Segment; fixed: string; choice: "use" | "keep" | null };
 type Stage =
   | { kind: "choose" }
   | { kind: "working"; what: string }
   | { kind: "grammar"; doc: PmNode; items: Item[] }
   | { kind: "tidy"; doc: PmNode; page: JSONContent }
+  | { kind: "cards"; doc: PmNode; segments: Segment[]; items: CardItem[] }
   | { kind: "problem"; text: string }
   | { kind: "gemini"; again: () => void };
 
@@ -96,6 +107,101 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
     } catch (error) {
       failed(error, () => void fix());
     }
+  };
+
+  const cards = async () => {
+    const doc = editor.state.doc;
+    const segments = segmentsOf(doc);
+    if (!segments.length)
+      return setStage({ kind: "problem", text: "There is no text to use." });
+    if (segments.reduce((size, s) => size + s.text.length + 1, 0) > AI_LONGEST)
+      return failed(
+        new AiProblem(
+          "This Reviewer is too long for one use. Highlight a part, about 1,000 words at most.",
+        ),
+      );
+    setStage({ kind: "working", what: "Looking for flashcards…" });
+    try {
+      const found = await makeCards(segments.map((s) => s.text));
+      // Words that are flashcards already are left out.
+      const have = new Set(
+        cardsOf({ ...note, content: editor.getJSON() }).map((card) =>
+          card.term.toLowerCase(),
+        ),
+      );
+      const items = found
+        .filter((card) => !have.has(card.term.toLowerCase()))
+        .map((card) => ({
+          found: card,
+          term: card.term,
+          meaning: card.meaning,
+          use: true,
+        }));
+      setStage({ kind: "cards", doc, segments, items });
+    } catch (error) {
+      failed(error, () => void cards());
+    }
+  };
+
+  const useCards = (items: CardItem[], segments: Segment[], doc: PmNode) => {
+    if (!unchanged(doc)) return;
+    const { state } = editor;
+    const tr = state.tr;
+    const taken: [number, number][] = [];
+    const free = (from: number, to: number) =>
+      from < to &&
+      !state.doc.rangeHasMark(from, to, state.schema.marks.studyTerm) &&
+      !state.doc.rangeHasMark(from, to, state.schema.marks.studyMeaning) &&
+      taken.every(([a, b]) => to <= a || from >= b);
+    const written: string[] = [];
+    for (const item of items) {
+      const term = item.term.trim();
+      const meaning = item.meaning.trim();
+      if (!term || !meaning) continue;
+      const { found } = item;
+      const edited = term !== found.term || meaning !== found.meaning;
+      const termSeg = segments[found.termLine];
+      const meaningSeg = segments[found.meaningLine];
+      const termAt = termSeg ? termSeg.text.indexOf(term) : -1;
+      const meaningAt = !meaningSeg
+        ? -1
+        : meaningSeg.text.indexOf(
+            meaning,
+            found.meaningLine === found.termLine ? termAt + term.length : 0,
+          );
+      const termRange: [number, number] = [
+        termSeg?.from + termAt,
+        termSeg?.from + termAt + term.length,
+      ];
+      const meaningRange: [number, number] = [
+        meaningSeg?.from + meaningAt,
+        meaningSeg?.from + meaningAt + meaning.length,
+      ];
+      if (
+        !edited &&
+        termAt >= 0 &&
+        meaningAt >= 0 &&
+        free(...termRange) &&
+        free(...meaningRange)
+      ) {
+        // Highlighted where it is written, like the Highlighter does.
+        const card = newHighlightId();
+        markTerm(tr, state, termRange[0], termRange[1], card);
+        markMeaning(tr, state, meaningRange[0], meaningRange[1], card);
+        taken.push(termRange, meaningRange);
+      } else written.push(`${term} :: ${meaning}`);
+    }
+    // Changed ones go at the end as "term :: meaning" lines, which are flashcards too.
+    for (const line of written)
+      tr.insert(
+        tr.doc.content.size,
+        state.schema.nodes.paragraph.create(null, state.schema.text(line)),
+      );
+    if (tr.docChanged) {
+      editor.view.dispatch(tr);
+      onApplied();
+    }
+    onClose();
   };
 
   const tidy = async () => {
@@ -187,6 +293,20 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
               which changes to use.
             </span>
           </button>
+          {note.type === "reviewer" && (
+            <button
+              type="button"
+              disabled={noUses}
+              onClick={() => void cards()}
+              className={`${button} bg-surface text-left`}
+            >
+              Make flashcards
+              <span className="block text-sm font-normal">
+                Finds words and their meanings in this Reviewer and highlights
+                them. You pick which to keep.
+              </span>
+            </button>
+          )}
           {canTidy(note) && (
             <button
               type="button"
@@ -296,6 +416,111 @@ export function AiSheet({ note, editor, onClose, onApplied }: Props) {
             onUse={(items) => useFixes(items, stage.doc)}
             onCancel={onClose}
           />
+        ))}
+
+      {stage.kind === "cards" &&
+        (stage.items.length === 0 ? (
+          <div className="flex flex-col items-start gap-3">
+            <p role="status">
+              No new flashcards found. Words that are flashcards already are
+              left out.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={onClose}
+              className={`${button} bg-surface`}
+            >
+              Close
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              Found {stage.items.length}. Untick any you don't want, or change
+              the words. Nothing has changed yet.
+            </p>
+            <ul className="flex flex-col gap-2">
+              {stage.items.map((item, index) => {
+                const change = (changes: Partial<CardItem>) =>
+                  setStage((now) =>
+                    now.kind === "cards"
+                      ? {
+                          ...now,
+                          items: now.items.map((one, i) =>
+                            i === index ? { ...one, ...changes } : one,
+                          ),
+                        }
+                      : now,
+                  );
+                return (
+                  <li
+                    key={index}
+                    className={`flex gap-2.5 rounded-button border-2 border-ink bg-paper p-2.5 ${item.use ? "" : "opacity-60"}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.use}
+                      onChange={(event) =>
+                        change({ use: event.target.checked })
+                      }
+                      aria-label={`Keep ${item.term}`}
+                      className="mt-2 size-5 shrink-0 accent-[var(--color-todo)]"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <input
+                        value={item.term}
+                        onChange={(event) =>
+                          change({ term: event.target.value })
+                        }
+                        aria-label="Word"
+                        className="w-full rounded-chip border-2 border-ink/40 bg-surface px-2 py-1 font-bold"
+                      />
+                      <textarea
+                        value={item.meaning}
+                        rows={2}
+                        onChange={(event) =>
+                          change({ meaning: event.target.value })
+                        }
+                        aria-label="Meaning"
+                        className="w-full resize-none rounded-chip border-2 border-ink/40 bg-surface px-2 py-1 text-sm"
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-sm">
+              Kept as written, they are highlighted in place. Changed ones are
+              added at the end as "word :: meaning" lines.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!stage.items.some((item) => item.use)}
+                onClick={() =>
+                  useCards(
+                    stage.items.filter((item) => item.use),
+                    stage.segments,
+                    stage.doc,
+                  )
+                }
+                className={`${button} bg-todo text-on-type`}
+              >
+                {(() => {
+                  const count = stage.items.filter((item) => item.use).length;
+                  return `Add ${count} flashcard${count === 1 ? "" : "s"}`;
+                })()}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className={`${button} bg-surface`}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         ))}
 
       {stage.kind === "tidy" && (

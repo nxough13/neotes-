@@ -324,3 +324,20 @@ export function pageFromMarkdown(markdown: string): JSONContent {
     content: content.length ? content : [{ type: "paragraph" }],
   };
 }
+
+/** A flashcard the AI found: the term and meaning as written in the given lines. */
+export type FoundCard = {
+  termLine: number;
+  term: string;
+  meaningLine: number;
+  meaning: string;
+};
+
+export const makeCards = (lines: string[]) =>
+  call<{ cards: FoundCard[] }>({ task: "cards", lines }).then((a) => a.cards);
+
+/** For each line, the index of the place it fits, -1 for a new Note, or null for no suggestion. */
+export const sortCaptures = (lines: string[], places: string[]) =>
+  call<{ picks: (number | null)[] }>({ task: "sort", lines, places }).then(
+    (a) => a.picks,
+  );

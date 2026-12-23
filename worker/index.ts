@@ -11,14 +11,14 @@ import {
   AI_LONGEST,
   AI_PER_DAY,
   aiDay,
-  fixLines,
   gemini,
+  jobOf,
+  jobSize,
+  runJob,
   KeyProblem,
   ownCloudflare,
   sharedCloudflare,
-  tidy,
   type AiRun,
-  type Ask,
 } from "./ai";
 
 type D1Result<T> = { results: T[] };
@@ -165,30 +165,6 @@ const usesToday = async (env: Env, person: string, day: string) =>
       .all<{ count: number }>()
   ).results[0]?.count ?? 0;
 
-/** One use of Fix grammar or Tidy up, or with task "left" just the uses left today. */
-/** What to do, from the app: Fix grammar's lines or Tidy up's text. Null when it makes no sense. */
-function jobOf(
-  input: Record<string, unknown>,
-): { lines: string[] } | { text: string } | null {
-  if (
-    input.task === "grammar" &&
-    Array.isArray(input.lines) &&
-    input.lines.every((line) => typeof line === "string")
-  )
-    return { lines: input.lines as string[] };
-  if (input.task === "tidy" && typeof input.text === "string")
-    return { text: input.text };
-  return null;
-}
-
-const runJob = async (
-  ask: Ask,
-  job: { lines: string[] } | { text: string },
-): Promise<{ lines: string[] } | { text: string }> =>
-  "lines" in job
-    ? { lines: await fixLines(ask, job.lines) }
-    : { text: await tidy(ask, job.text) };
-
 /** A problem the app explains to the person. */
 const problem = (status: number, name: string, text: string) =>
   new Response(text, { status, headers: { "X-Neotes-Problem": name } });
@@ -208,10 +184,9 @@ export async function useAi(
   const job = jobOf(input);
   if (input.task !== "left") {
     if (!job) return new Response("Bad request", { status: 400 });
-    const size = "lines" in job ? job.lines.join("\n").length : job.text.length;
+    const size = jobSize(job);
     if (size === 0) return new Response("Bad request", { status: 400 });
-    if (size > AI_LONGEST || ("lines" in job && job.lines.length > 400))
-      return problem(413, "too-long", "Too long");
+    if (size > AI_LONGEST) return problem(413, "too-long", "Too long");
   }
 
   const own = (input.own ?? null) as Record<string, unknown> | null;
@@ -246,7 +221,7 @@ export async function useAi(
     return Response.json({ left, backup: Boolean(env.GEMINI_KEY) });
   if (left === 0) return problem(429, "limit", "No AI uses left today");
 
-  let answer: { lines: string[] } | { text: string };
+  let answer: Awaited<ReturnType<typeof runJob>>;
   let by = "cloudflare";
   try {
     answer = await runJob(sharedCloudflare(env.AI.run.bind(env.AI)), job!);
