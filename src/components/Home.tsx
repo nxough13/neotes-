@@ -418,7 +418,8 @@ function Tile({
         disabled={inTrash}
         aria-current={active || undefined}
         onClick={() => onOpen(note.id)}
-        className="relative flex size-full flex-col justify-start rounded-tile p-3 text-left"
+        // In the Trash the buttons sit at the bottom, below the title.
+        className={`relative flex size-full flex-col justify-start rounded-tile p-3 text-left ${inTrash ? "pb-14" : ""}`}
       >
         <span className="flex items-center gap-1.5 text-xs font-medium uppercase">
           {type.label}
@@ -526,11 +527,12 @@ function Tile({
             <>
               <button
                 type="button"
+                aria-label="Restore"
+                title="Restore"
                 onClick={() => void updateNote(note.id, { deletedAt: null })}
-                className="flex h-8 items-center gap-1.5 rounded-button border-2 border-on-type bg-blank px-2"
+                className="grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank"
               >
                 <RotateCcw size={14} strokeWidth={2.4} aria-hidden />
-                Restore
               </button>
               <button
                 type="button"

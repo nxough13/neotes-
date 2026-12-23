@@ -5,9 +5,11 @@ import { isTauri } from "@tauri-apps/api/core";
 import { Check, FilePlus2, Plus, Search, Sparkles } from "lucide-react";
 import type { JSONContent } from "@tiptap/react";
 import { useAi } from "../lib/ai";
-import { captureToNote } from "../lib/capture";
 import { createNote, db, deleteForever, updateNote } from "../lib/db";
 import { SortSheet, type Sorted } from "./SortSheet";
+
+/** Where lines that fit no neote go, when the person wants them out of Quick capture. */
+const UNSORTED_TITLE = "Unsorted";
 import { AnimatePresence } from "motion/react";
 import { extensionsFor } from "../editor/extensions";
 import {
@@ -157,20 +159,31 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
     const before = new Map<string, JSONContent | null>();
     const created: string[] = [];
     const quick = editor.getJSON();
-    for (const { line, target } of rows) {
+    /** The one Unsorted neote: the one there already, or made the first time it is needed. */
+    let unsortedId: string | null = null;
+    const unsortedNeote = async () => {
+      if (unsortedId) return unsortedId;
+      const there = (await db.notes.toArray()).find(
+        (one) =>
+          capturable(one) &&
+          !one.template &&
+          one.title.trim() === UNSORTED_TITLE,
+      );
+      if (there) unsortedId = there.id;
+      else {
+        unsortedId = await createNote("note");
+        await updateNote(unsortedId, { title: UNSORTED_TITLE });
+        created.push(unsortedId);
+      }
+      return unsortedId;
+    };
+    for (const { line, target: picked } of rows) {
       try {
-        if (target === "new") {
-          const { title, content } = captureToNote(line.text);
-          const id = await createNote("note");
-          await updateNote(id, { title, content });
-          created.push(id);
-          markAdded(editor, line, id, title || "a new Note");
-        } else {
-          if (!before.has(target))
-            before.set(target, (await db.notes.get(target))?.content ?? null);
-          const title = await saveCapture(line.text, target);
-          markAdded(editor, line, target, title);
-        }
+        const target = picked === "unsorted" ? await unsortedNeote() : picked;
+        if (!before.has(target))
+          before.set(target, (await db.notes.get(target))?.content ?? null);
+        const title = await saveCapture(line.text, target);
+        markAdded(editor, line, target, title);
       } catch {
         // A neote deleted meanwhile: the line stays as it was.
       }

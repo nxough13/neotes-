@@ -218,12 +218,12 @@ export async function findCards(ask: Ask, lines: string[]) {
 const SORT =
   "You help sort quick notes into the person's notebooks. First comes a numbered list of NOTEBOOKS " +
   "(title and kind), then numbered LINES. For each line choose the notebook it fits best, by its number, " +
-  "or 0 when the line is about a different topic than every notebook (it will become a new note). " +
+  "or 0 when no notebook really fits it. Do not force a weak match: a line about a different topic gets 0. " +
   "Match by meaning: shopping goes with groceries, payments with bills, school with school notes. " +
   "Reply one line per line, exactly like: " +
   "[line number] => notebook number. No other text.";
 
-/** For each line, the index of the place it fits, or -1 for a new Note, or null when the AI left it out. */
+/** For each line, the index of the place it fits, or -1 when none fits, or null when the AI left it out. */
 export async function sortLines(ask: Ask, lines: string[], places: string[]) {
   const asked =
     "NOTEBOOKS:\n" +

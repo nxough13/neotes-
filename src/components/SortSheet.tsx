@@ -17,12 +17,15 @@ import { Sheet } from "./Sheet";
 const button =
   "rounded-button border-2 border-ink px-3 py-2 font-bold disabled:opacity-50";
 
-/** Where a line goes: a neote's id, "new" for a new Note, or "skip". */
+/**
+ * Where a line goes: a neote's id, or "unsorted" for the one Unsorted neote. In the preview,
+ * "none" marks a line no neote fits.
+ */
 export type Sorted = { line: Line; target: string };
 
 type Stage =
   | { kind: "working" }
-  | { kind: "pick"; rows: Sorted[] }
+  | { kind: "pick"; rows: Sorted[]; toUnsorted: boolean }
   | { kind: "problem"; text: string }
   | { kind: "gemini" };
 
@@ -75,13 +78,12 @@ export function SortSheet({ lines, notes, onUse, onClose }: Props) {
           return {
             line,
             target:
-              pick === null || pick === undefined
-                ? "skip"
-                : pick === -1
-                  ? "new"
-                  : (places[pick]?.id ?? "skip"),
+              pick === null || pick === undefined || pick === -1
+                ? "none"
+                : (places[pick]?.id ?? "none"),
           };
         }),
+        toUnsorted: false,
       });
     } catch (error) {
       if (error instanceof AskForGemini) return setStage({ kind: "gemini" });
@@ -101,9 +103,22 @@ export function SortSheet({ lines, notes, onUse, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const fitting =
+    stage.kind === "pick"
+      ? stage.rows.filter((row) => row.target !== "none")
+      : [];
+  const unfit =
+    stage.kind === "pick"
+      ? stage.rows.filter((row) => row.target === "none")
+      : [];
   const chosen =
     stage.kind === "pick"
-      ? stage.rows.filter((row) => row.target !== "skip")
+      ? [
+          ...fitting,
+          ...(stage.toUnsorted
+            ? unfit.map((row) => ({ ...row, target: "unsorted" }))
+            : []),
+        ]
       : [];
 
   return (
@@ -164,18 +179,22 @@ export function SortSheet({ lines, notes, onUse, onClose }: Props) {
       {stage.kind === "pick" && (
         <div className="flex flex-col gap-3">
           <p className="text-sm">
-            A place for each line. Change any, or pick Skip. Nothing has moved
-            yet.
+            A neote for each line. Change any you like. Nothing has moved yet.
           </p>
           <ul className="flex flex-col gap-2">
             {stage.rows.map((row, index) => (
               <li
                 key={row.line.from}
-                className={`rounded-button border-2 border-ink bg-paper p-2.5 ${row.target === "skip" ? "opacity-60" : ""}`}
+                className="rounded-button border-2 border-ink bg-paper p-2.5"
               >
                 <p className="mb-1.5 line-clamp-3 break-words">
                   {row.line.text}
                 </p>
+                {row.target === "none" && (
+                  <p className="mb-1.5 text-sm italic">
+                    No existing neote fits this.
+                  </p>
+                )}
                 <select
                   value={row.target}
                   aria-label={`Where "${row.line.text.slice(0, 40)}" goes`}
@@ -194,17 +213,49 @@ export function SortSheet({ lines, notes, onUse, onClose }: Props) {
                   }}
                   className="w-full rounded-chip border-2 border-ink bg-surface px-2 py-1.5 text-sm"
                 >
-                  <option value="new">A new Note</option>
                   {places.map((note) => (
                     <option key={note.id} value={note.id}>
                       {note.title || "Untitled"} ({noteTypes[note.type].label})
                     </option>
                   ))}
-                  <option value="skip">Skip, leave it here</option>
+                  <option value="none">No neote fits</option>
                 </select>
               </li>
             ))}
           </ul>
+          {unfit.length > 0 && (
+            <fieldset className="rounded-button border-2 border-ink p-2.5 text-sm">
+              <legend className="px-1 font-bold">
+                {unfit.length === 1
+                  ? "1 line fits no neote"
+                  : `${unfit.length} lines fit no neote`}
+              </legend>
+              {[
+                [false, "Keep them unsorted here in Quick capture"],
+                [true, "Put them together in one Unsorted neote"],
+              ].map(([value, label]) => (
+                <label
+                  key={String(value)}
+                  className="flex items-center gap-2 py-1"
+                >
+                  <input
+                    type="radio"
+                    name="unfit"
+                    checked={stage.toUnsorted === value}
+                    onChange={() =>
+                      setStage((now) =>
+                        now.kind === "pick"
+                          ? { ...now, toUnsorted: value as boolean }
+                          : now,
+                      )
+                    }
+                    className="size-4 accent-[var(--color-todo)]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <p className="text-sm">
             Added lines stay here, marked as added, like when you add them one
             by one.

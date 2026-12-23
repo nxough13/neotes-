@@ -336,7 +336,7 @@ export type FoundCard = {
 export const makeCards = (lines: string[]) =>
   call<{ cards: FoundCard[] }>({ task: "cards", lines }).then((a) => a.cards);
 
-/** For each line, the index of the place it fits, -1 for a new Note, or null for no suggestion. */
+/** For each line, the index of the place it fits, -1 when no neote fits, or null for no suggestion. */
 export const sortCaptures = (lines: string[], places: string[]) =>
   call<{ picks: (number | null)[] }>({ task: "sort", lines, places }).then(
     (a) => a.picks,

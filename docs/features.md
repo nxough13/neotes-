@@ -183,3 +183,8 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Make flashcards (AI help on a Reviewer): the AI finds words and meanings copied word for word from the Reviewer. Each can be kept, changed or unticked. Kept as written, they are highlighted in place like the Highlighter does; changed ones are added at the end as "word :: meaning" lines. Words that are flashcards already are left out. Undo afterwards.
 - Sort with AI (Quick capture page): suggests a neote, or a new Note, for each line not added yet. Each can be changed or skipped, then Add N lines. Lines stay on the page marked as added. Undo takes the lines back out of the neotes and removes new Notes it made. The AI gets the lines and up to 60 neote titles; Passwords and Words neotes are never sent.
 - On a phone the neote buttons no longer run off the screen: the kind label hides below 440px wide.
+
+## 1.15.1 (2026-12-23)
+
+- Sort with AI only suggests existing neotes, never new ones. Lines no neote fits are marked "No existing neote fits this", with one choice for all of them: keep them unsorted in Quick capture (the default; they stay unmarked), or put them together in one neote called Unsorted (the one there already, or made once).
+- Trash tiles: Restore is an icon button like Delete forever, with its name on hover, and the buttons no longer cover the title.
