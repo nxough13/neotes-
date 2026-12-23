@@ -417,3 +417,18 @@ export function accountsText(
     ? "Locked"
     : `${shown} account${shown === 1 ? "" : "s"}`;
 }
+
+/**
+ * Scrambles a sample word exactly the way saved passwords are scrambled (a key made from a PIN
+ * with PBKDF2, then AES-GCM), so the example shown to people is the real thing. The sample PIN
+ * is made up on the spot and thrown away; no saved password or real PIN is used.
+ */
+export async function scrambleExample(word: string): Promise<string> {
+  const pin = encode(crypto.getRandomValues(new Uint8Array(6)));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const { iv, data } = await encrypt(
+    await keyFromPin(pin, salt, ROUNDS),
+    new TextEncoder().encode(word),
+  );
+  return iv + data;
+}

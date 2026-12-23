@@ -26,6 +26,7 @@ import {
 } from "../lib/vault";
 import { AccountRow } from "./AccountRow";
 import { BrandLogo } from "./BrandLogo";
+import { HowEncrypted } from "./HowEncrypted";
 import { IconButton } from "./IconButton";
 import { PageFrame, type PageProps } from "./PageFrame";
 import { PinForm, pinProblem } from "./PinForm";
@@ -96,6 +97,7 @@ export function PasswordsPage(props: PageProps) {
           {synced ? "Synced + PIN" : "This device only"} · Locks after 5 min
           {!synced && <span className="shrink-0">{count} saved</span>}
         </p>
+        <HowEncrypted synced={Boolean(synced)} />
         <div ref={below} className="mt-3 flex flex-1 flex-col">
           {open ? (
             <Accounts note={note} />

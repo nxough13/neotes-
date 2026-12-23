@@ -188,3 +188,8 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 
 - Sort with AI only suggests existing neotes, never new ones. Lines no neote fits are marked "No existing neote fits this", with one choice for all of them: keep them unsorted in Quick capture (the default; they stay unmarked), or put them together in one neote called Unsorted (the one there already, or made once).
 - Trash tiles: Restore is an icon button like Delete forever, with its name on hover, and the buttons no longer cover the title.
+
+## 1.15.2 (2026-12-23)
+
+- "Delete forever?" and "Empty Trash" ask in a pop-up in the middle of the window instead of inside the tile. Keep has the focus; Escape or a tap outside keeps.
+- Password neotes have a fold-out "This is how your passwords are encrypted": the word "password" scrambled live with the same PBKDF2 + AES-GCM used for saved passwords (made-up PIN), and what is and is not encrypted. Encryption stays only on password neotes, as decided.

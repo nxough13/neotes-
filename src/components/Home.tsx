@@ -21,6 +21,7 @@ import { websitesIn } from "../lib/websites";
 import { nextClass, scheduleIn, sessionsOn, shortName } from "../lib/schedule";
 import { dayKey, timeText } from "../lib/dates";
 import { BrandLogo } from "./BrandLogo";
+import { ConfirmPopup } from "./ConfirmPopup";
 import { FilterRow } from "./FilterRow";
 import { TodayStrip } from "./TodayStrip";
 import { UnopenedAlert } from "./UnopenedAlert";
@@ -263,38 +264,28 @@ export const Home = memo(function Home({
         {filter.name === "Trash" && shown.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
             <p className="mr-auto">Deleted neotes stay here for 30 days.</p>
-            {emptying ? (
-              <span
-                role="alert"
-                className="flex flex-wrap items-center gap-2 font-bold"
-              >
-                Delete all {shown.length} forever? This cannot be undone.
-                <button
-                  type="button"
-                  onClick={() =>
-                    void emptyTrash().then(() => setEmptying(false))
-                  }
-                  className="rounded-button border-2 border-ink bg-accent px-2.5 py-1 text-on-type"
-                >
-                  Delete forever
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEmptying(false)}
-                  className="rounded-button border-2 border-ink px-2.5 py-1"
-                >
-                  Keep
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEmptying(true)}
-                className="rounded-button border-2 border-ink px-2.5 py-1 font-bold"
-              >
-                Empty Trash
-              </button>
+            {emptying && (
+              <ConfirmPopup
+                title={
+                  shown.length === 1
+                    ? "Delete 1 neote forever?"
+                    : `Delete all ${shown.length} forever?`
+                }
+                text="Everything in the Trash will be gone for good. This cannot be undone."
+                confirm="Delete all"
+                onConfirm={() =>
+                  void emptyTrash().then(() => setEmptying(false))
+                }
+                onCancel={() => setEmptying(false)}
+              />
             )}
+            <button
+              type="button"
+              onClick={() => setEmptying(true)}
+              className="rounded-button border-2 border-ink px-2.5 py-1 font-bold"
+            >
+              Empty Trash
+            </button>
           </div>
         )}
         {filter.name === "Archived" && shown.length > 0 && (
@@ -503,48 +494,33 @@ function Tile({
       </button>
       {inTrash && (
         <div className="absolute inset-x-3 bottom-3 flex flex-wrap gap-1.5 text-sm font-medium">
-          {deleting ? (
-            <>
-              <span className="w-full text-xs font-bold">
-                Delete forever? This cannot be undone.
-              </span>
-              <button
-                type="button"
-                onClick={() => void deleteForever([note.id])}
-                className="h-8 rounded-button border-2 border-on-type bg-accent px-2"
-              >
-                Delete
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleting(false)}
-                className="h-8 rounded-button border-2 border-on-type bg-blank px-2"
-              >
-                Keep
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                aria-label="Restore"
-                title="Restore"
-                onClick={() => void updateNote(note.id, { deletedAt: null })}
-                className="grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank"
-              >
-                <RotateCcw size={14} strokeWidth={2.4} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label="Delete forever"
-                title="Delete forever"
-                onClick={() => setDeleting(true)}
-                className="grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank"
-              >
-                <Trash2 size={14} strokeWidth={2.4} aria-hidden />
-              </button>
-            </>
+          {deleting && (
+            <ConfirmPopup
+              title="Delete forever?"
+              text={`"${note.title.trim() || "Untitled"}" will be gone for good. This cannot be undone.`}
+              confirm="Delete forever"
+              onConfirm={() => void deleteForever([note.id])}
+              onCancel={() => setDeleting(false)}
+            />
           )}
+          <button
+            type="button"
+            aria-label="Restore"
+            title="Restore"
+            onClick={() => void updateNote(note.id, { deletedAt: null })}
+            className="grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank"
+          >
+            <RotateCcw size={14} strokeWidth={2.4} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label="Delete forever"
+            title="Delete forever"
+            onClick={() => setDeleting(true)}
+            className="grid size-8 place-items-center rounded-button border-2 border-on-type bg-blank"
+          >
+            <Trash2 size={14} strokeWidth={2.4} aria-hidden />
+          </button>
         </div>
       )}
     </div>
