@@ -167,3 +167,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 ## 1.12.0 (2026-12-23)
 
 - Your own templates: "Save as template" in a neote's ••• menu (not Passwords, Words or Schedule). Saved templates show under "+" in their type, below the built-in ones, as "Your templates". The pencil button opens one to edit, rename (its title) or delete (Trash button). Templates sync and are in backups, and are never in the neotes list, search, Planner or reminders. A neote made from one starts with its title and page, to-dos unticked and no times or reminders.
+
+## 1.13.0 (2026-12-23)
+
+- AI help, off until turned on in Settings. The sparkle button on a neote offers Fix grammar (the highlighted text, or the whole neote) and Tidy up (plain notes only: headings, lists and to-dos). Both show a preview first: Fix grammar marks each change, with Use this or Keep mine per line, and Use all; Tidy up is used or cancelled whole. After changes go in, an Undo button shows. Works in English, Tagalog and Taglish (Cloudflare Workers AI, SEA-LION model). Needs sign-in; 10 uses a day per person, counted on the server, starting again at midnight UTC; errors are not counted; about 1,000 words per use. Passwords, Words and Schedule neotes have no AI button.

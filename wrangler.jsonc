@@ -20,6 +20,8 @@
       "database_id": "e11f74b9-2ce8-42c8-b59a-d1568e267730"
     }
   ],
+  // Fix grammar and Tidy up (worker/ai.ts), on the free daily allowance.
+  "ai": { "binding": "AI" },
   // Public values. The private push key is a secret: npx wrangler secret put VAPID_PRIVATE
   "vars": {
     "SUPABASE_URL": "https://usqjtqpseplssnjuobos.supabase.co",

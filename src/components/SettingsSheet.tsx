@@ -1,6 +1,7 @@
 import { VERSION } from "../lib/update";
 import { CaptureKeys } from "./CaptureKeys";
 import { PhoneAlerts } from "./PhoneAlerts";
+import { AiSettings } from "./AiSettings";
 import { BackupSettings } from "./BackupSettings";
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -170,6 +171,7 @@ export function SettingsSheet({
         <SyncSettings />
 
         <PhoneAlerts />
+        <AiSettings />
 
         <BackupSettings />
 

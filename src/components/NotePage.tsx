@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { CaseSensitive } from "lucide-react";
+import { CaseSensitive, Sparkles } from "lucide-react";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { useAi } from "../lib/ai";
+import { AiSheet } from "./AiSheet";
 import { AnimatePresence, motion } from "motion/react";
 import { extensionsFor } from "../editor/extensions";
 import { hasUnsaved, saveNow, saveSoon } from "../lib/autosave";
@@ -32,6 +35,10 @@ export function NotePage(props: PageProps) {
   /** The place of the checklist item that is getting a time. */
   const [planning, setPlanning] = useState<number | null>(null);
   const [studying, setStudying] = useState<StudyMode | null>(null);
+  const [asking, setAsking] = useState(false);
+  /** The page right after AI changes went in, while Undo is offered. */
+  const [aiDoc, setAiDoc] = useState<PmNode | null>(null);
+  const ai = useAi();
   const titleInput = useRef<HTMLInputElement>(null);
   const editor = useEditor({
     extensions: extensionsFor(
@@ -70,6 +77,20 @@ export function NotePage(props: PageProps) {
       Math.min(from, editor.state.doc.content.size),
     );
   }, [editor, note.id, note.content]);
+
+  // Undo is offered until the page changes again.
+  useEffect(() => {
+    if (!aiDoc) return;
+    const check = () => {
+      if (!editor.state.doc.eq(aiDoc)) setAiDoc(null);
+    };
+    editor.on("transaction", check);
+    const timer = setTimeout(() => setAiDoc(null), 30_000);
+    return () => {
+      editor.off("transaction", check);
+      clearTimeout(timer);
+    };
+  }, [editor, aiDoc]);
 
   const convert = async () => {
     await saveNow();
@@ -122,12 +143,22 @@ export function NotePage(props: PageProps) {
       {...props}
       onConvert={() => void convert()}
       buttons={
-        <IconButton
-          icon={CaseSensitive}
-          label={showFormat ? "Hide formatting" : "Show formatting"}
-          pressed={showFormat}
-          onClick={() => setShowFormat(!showFormat)}
-        />
+        <>
+          {ai.on && (
+            <IconButton
+              icon={Sparkles}
+              label="AI help"
+              pressed={asking}
+              onClick={() => setAsking(true)}
+            />
+          )}
+          <IconButton
+            icon={CaseSensitive}
+            label={showFormat ? "Hide formatting" : "Show formatting"}
+            pressed={showFormat}
+            onClick={() => setShowFormat(!showFormat)}
+          />
+        </>
       }
       tools={
         <>
@@ -137,6 +168,24 @@ export function NotePage(props: PageProps) {
               focusCount={finding}
               onClose={() => setFinding(0)}
             />
+          )}
+          {aiDoc && (
+            <div
+              role="status"
+              className="mx-3 mb-2 flex items-center gap-2 rounded-button border-2 border-ink bg-paper p-2 text-sm"
+            >
+              <span className="mr-auto">The AI's changes are in.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  editor.commands.undo();
+                  setAiDoc(null);
+                }}
+                className="rounded-button border-2 border-ink bg-surface px-3 py-1 font-bold"
+              >
+                Undo
+              </button>
+            </div>
           )}
           <TypeBar note={note} editor={editor} onStudy={setStudying} />
           <AnimatePresence initial={false}>
@@ -155,7 +204,15 @@ export function NotePage(props: PageProps) {
         </>
       }
       sheet={
-        studying ? (
+        asking ? (
+          <AiSheet
+            key="ai"
+            note={note}
+            editor={editor}
+            onClose={() => setAsking(false)}
+            onApplied={() => setAiDoc(editor.state.doc)}
+          />
+        ) : studying ? (
           <Study
             key="study"
             note={note}

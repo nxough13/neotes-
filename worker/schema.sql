@@ -18,3 +18,10 @@ CREATE TABLE IF NOT EXISTS alerts (
   PRIMARY KEY (user_id, key)
 );
 CREATE INDEX IF NOT EXISTS alerts_due ON alerts (sent, at);
+-- Fix grammar and Tidy up: how many times each person used AI on each day (UTC).
+CREATE TABLE IF NOT EXISTS ai_uses (
+  user_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);

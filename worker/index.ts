@@ -7,6 +7,14 @@
  * and each phone's push address. Nothing else from the neotes.
  */
 import { pushRequest } from "./webpush";
+import {
+  AI_LONGEST,
+  AI_PER_DAY,
+  aiDay,
+  fixLines,
+  tidy,
+  type AiRun,
+} from "./ai";
 
 type D1Result<T> = { results: T[] };
 type D1Statement = {
@@ -24,6 +32,7 @@ type Env = {
   VAPID_PRIVATE: string;
   SUPABASE_URL: string;
   SUPABASE_KEY: string;
+  AI: { run: AiRun };
 };
 
 /** An alert as the app sends it: `key` stays the same for the same reminder at the same time. */
@@ -76,6 +85,9 @@ async function api(request: Request, env: Env, path: string) {
     unknown
   > | null;
   if (!input) return new Response("Bad request", { status: 400 });
+
+  if (path === "/api/ai" && request.method === "POST")
+    return useAi(env, person, input);
 
   if (path === "/api/subscribe" && request.method === "POST") {
     const keys = (input.keys ?? {}) as Record<string, unknown>;
@@ -133,6 +145,56 @@ async function api(request: Request, env: Env, path: string) {
     return new Response(null, { status: 204 });
   }
   return new Response("Not found", { status: 404 });
+}
+
+const usesToday = async (env: Env, person: string, day: string) =>
+  (
+    await env.DB.prepare(
+      "SELECT count FROM ai_uses WHERE user_id = ? AND day = ?",
+    )
+      .bind(person, day)
+      .all<{ count: number }>()
+  ).results[0]?.count ?? 0;
+
+/** One use of Fix grammar or Tidy up, or with task "left" just the uses left today. */
+async function useAi(env: Env, person: string, input: Record<string, unknown>) {
+  const day = aiDay(Date.now());
+  const used = await usesToday(env, person, day);
+  const left = Math.max(0, AI_PER_DAY - used);
+  if (input.task === "left") return Response.json({ left });
+  if (left === 0) return new Response("No AI uses left today", { status: 429 });
+
+  const lines =
+    input.task === "grammar" &&
+    Array.isArray(input.lines) &&
+    input.lines.every((line) => typeof line === "string")
+      ? (input.lines as string[])
+      : null;
+  const tidyText =
+    input.task === "tidy" && typeof input.text === "string" ? input.text : null;
+  const size = lines ? lines.join("\n").length : (tidyText?.length ?? 0);
+  if ((!lines && !tidyText) || size === 0)
+    return new Response("Bad request", { status: 400 });
+  if (size > AI_LONGEST || (lines && lines.length > 400))
+    return new Response("Too long", { status: 413 });
+
+  let answer: { lines: string[] } | { text: string };
+  try {
+    answer = lines
+      ? { lines: await fixLines(env.AI.run.bind(env.AI), lines) }
+      : { text: await tidy(env.AI.run.bind(env.AI), tidyText!) };
+  } catch (error) {
+    // Errors, and the shared allowance running out, are not counted.
+    console.error(error);
+    return new Response("The AI is not available right now", { status: 503 });
+  }
+  await env.DB.prepare(
+    "INSERT INTO ai_uses (user_id, day, count) VALUES (?, ?, 1) " +
+      "ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1",
+  )
+    .bind(person, day)
+    .run();
+  return Response.json({ ...answer, left: left - 1 });
 }
 
 /** Sends what is due, once a minute. */
