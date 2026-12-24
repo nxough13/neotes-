@@ -76,6 +76,12 @@ export function SettingsSheet({
     on: false,
   });
 
+  const [widgetOn, setWidgetOn] = useState(false);
+  useEffect(() => {
+    if (isTauri())
+      invoke<boolean>("widget_on").then(setWidgetOn).catch(console.error);
+  }, []);
+
   useEffect(() => {
     if (isTauri())
       invoke<Autostart>("autostart_state")
@@ -164,6 +170,26 @@ export function SettingsSheet({
                     Only in the installed app
                   </span>
                 )}
+              </span>
+            </label>
+
+            <label className="flex items-center gap-3 font-medium">
+              <input
+                type="checkbox"
+                checked={widgetOn}
+                onChange={(event) => {
+                  const on = event.target.checked;
+                  setWidgetOn(on);
+                  void invoke("widget_set_on", { on }).catch(console.error);
+                }}
+                className="size-5 accent-accent"
+              />
+              <span>
+                Desktop widget
+                <span className="block text-sm font-normal">
+                  A small notebook page on your desktop with today, a word and
+                  your classes. Drag it by the dots, click it to open Neotes.
+                </span>
               </span>
             </label>
           </>

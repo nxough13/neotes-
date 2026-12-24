@@ -7,6 +7,7 @@ import "./index.css";
 import App from "./App";
 import { CrashScreen } from "./components/CrashScreen";
 import { QuickCapture } from "./components/QuickCapture";
+import { DesktopWidget } from "./components/DesktopWidget";
 import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
 import { startAutoBackup } from "./lib/autoBackup";
 import { startCloud } from "./lib/cloud";
@@ -16,10 +17,12 @@ import { isTauri } from "@tauri-apps/api/core";
 
 /** The quick capture box (Ctrl+Alt+Space) is its own small window of the laptop app. */
 const capture = new URLSearchParams(window.location.search).has("capture");
+/** The notebook page on the desktop is another small window. */
+const widget = new URLSearchParams(window.location.search).has("widget");
 
 saveOnLeave();
 await rescueUnsaved().catch(console.error);
-if (!capture) {
+if (!capture && !widget) {
   await removeExpired().catch(console.error);
   // Only the main window syncs: it notices what the box saves.
   startCloud();
@@ -36,7 +39,9 @@ void navigator.storage?.persist?.();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <MotionConfig reducedMotion="user">
-      <CrashScreen>{capture ? <QuickCapture /> : <App />}</CrashScreen>
+      <CrashScreen>
+        {capture ? <QuickCapture /> : widget ? <DesktopWidget /> : <App />}
+      </CrashScreen>
     </MotionConfig>
   </React.StrictMode>,
 );

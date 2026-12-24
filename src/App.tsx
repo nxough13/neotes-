@@ -1,4 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -123,6 +124,16 @@ function Neotes({ notes }: { notes: Note[] }) {
   const look = useLook();
   const cloud = useCloud();
   const ai = useAi();
+  // The "+" on the desktop widget opens Neotes on "make a neote".
+  useEffect(() => {
+    if (web) return;
+    const stop = listen("widget-new", () => {
+      open.goHome();
+      setSheet("new");
+    });
+    return () => void stop.then((unlisten) => unlisten());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Once on each device, a little after it starts.
   useEffect(() => {
     const timer = setTimeout(offerWelcome, 1200);

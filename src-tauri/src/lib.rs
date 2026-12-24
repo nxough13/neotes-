@@ -7,6 +7,7 @@ mod placement;
 mod sign_in;
 mod tray;
 mod website;
+mod widget;
 
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
@@ -67,6 +68,10 @@ pub fn run() {
             website::website_page,
             website::website_icon,
             website::website_open,
+            widget::widget_on,
+            widget::widget_set_on,
+            widget::widget_open,
+            widget::widget_new,
         ])
         .setup(move |app| {
             let handle = app.handle();
@@ -87,10 +92,20 @@ pub fn run() {
             tray::create(handle)?;
             let quiet = std::env::args().any(|arg| arg == AUTOSTART_FLAG);
             panel::open_at_start(handle, quiet);
+            widget::open_at_start(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
             let app = window.app_handle();
+            if widget::is_widget(window.label()) {
+                match event {
+                    WindowEvent::Focused(false) => widget::on_blur(app),
+                    WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
+                    WindowEvent::Moved(at) => widget::remember_place(app, *at),
+                    _ => {}
+                }
+                return;
+            }
             // The quick capture box hides when it is left, and is never closed for good.
             if capture::is_capture(window.label()) {
                 match event {

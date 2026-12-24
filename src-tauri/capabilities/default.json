@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "What the main window is allowed to do",
-  "windows": ["main", "capture"],
+  "windows": ["main", "capture", "widget"],
   "permissions": ["core:default", "core:window:allow-start-dragging", "notification:default"]
 }

@@ -200,3 +200,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Mini guides, shown once the first time each part opens: inside a neote, To-do/Grocery, Reviewer, Words, Schedule, Passwords, Websites, Quick capture, Planner. Settings > Show guide replays the main guide or any mini guide.
 - Search looks inside unlocked Passwords neotes: account names, usernames, websites and notes, never passwords. Nothing readable is saved for it. Locked ones get a line "Unlock it to search inside".
 - Open tabs: when they do not fit, the edges fade and arrows appear; a Close all button saves first, then closes every tab.
+
+## 1.17.0 (2026-12-24)
+
+- Desktop widget (laptop): a small notebook page (Design 2) in its own window that rests under every other window, owned by the desktop window so Show desktop (Win+D) should leave it visible. Drag it by the dots; it remembers its spot and comes back when Neotes starts. Tabs: Today (to-dos and classes, tick boxes work on it, "N LEFT"), Words (word of the day), Classes (today, or the next one). Clicking the page opens Neotes like Ctrl+Alt+Q; "+" opens New neote. Passwords neotes are never read by it. On by default; Settings > Desktop widget turns it off.
