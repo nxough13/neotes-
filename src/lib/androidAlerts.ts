@@ -56,6 +56,9 @@ async function plan() {
   for (const alert of alerts)
     sendNotification({
       id: idOf(alert.key),
+      // The white "n." in res/drawable-*/ic_stat_neotes.png. Not set in tauri.conf.json:
+      // the notification plugin takes no settings there and stops the app if given any.
+      icon: "ic_stat_neotes",
       title: alert.title,
       body: alert.body,
       schedule: Schedule.at(new Date(alert.at), false, true),

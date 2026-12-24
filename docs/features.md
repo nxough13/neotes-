@@ -216,3 +216,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Android: the Neotes icon on the launcher (adaptive, round and themed) and on alerts.
 - Android: once after the main guide (finished or skipped), "Add Neotes to your home screen?" with the launcher's own add popup, or the steps where it has none. Not shown when the widget is already placed. Settings > Home screen widget > Add widget for later.
 - Android widget: the lines no longer run past the page edge.
+
+## 1.18.2 (2026-12-24)
+
+- Fix: 1.18.1 closed at start on Android and Windows. A notification setting added to tauri.conf.json is not accepted by the notification plugin; the alert icon is now set on each alert instead. The Android widget bridge can no longer stop the app from starting.

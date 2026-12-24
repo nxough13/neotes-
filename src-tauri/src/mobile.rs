@@ -97,8 +97,13 @@ struct WidgetPin<R: Runtime>(PluginHandle<R>);
 pub fn widget_plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("neotes-widget")
         .setup(|app, api| {
-            let handle = api.register_android_plugin("com.nxough13.neotes", "WidgetPlugin")?;
-            app.manage(WidgetPin(handle));
+            // Never stops the app from starting: without it, only the widget offer is missing.
+            match api.register_android_plugin("com.nxough13.neotes", "WidgetPlugin") {
+                Ok(handle) => {
+                    app.manage(WidgetPin(handle));
+                }
+                Err(error) => eprintln!("widget plugin not loaded: {error}"),
+            }
             Ok(())
         })
         .build()
@@ -118,7 +123,8 @@ struct Asked {
 
 #[tauri::command]
 pub fn widget_status(app: AppHandle) -> Result<WidgetStatus, String> {
-    app.state::<WidgetPin<Wry>>()
+    app.try_state::<WidgetPin<Wry>>()
+        .ok_or("The widget bridge is not loaded")?
         .0
         .run_mobile_plugin("status", ())
         .map_err(|error| error.to_string())
@@ -127,7 +133,8 @@ pub fn widget_status(app: AppHandle) -> Result<WidgetStatus, String> {
 /// Shows Android's "Add to home screen" popup. False when this phone's launcher cannot.
 #[tauri::command]
 pub fn widget_add(app: AppHandle) -> Result<bool, String> {
-    app.state::<WidgetPin<Wry>>()
+    app.try_state::<WidgetPin<Wry>>()
+        .ok_or("The widget bridge is not loaded")?
         .0
         .run_mobile_plugin::<Asked>("add", ())
         .map(|answer| answer.asked)
