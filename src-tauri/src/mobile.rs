@@ -8,7 +8,11 @@ use std::{
     path::PathBuf,
 };
 
-use tauri::{AppHandle, Manager};
+use serde::{Deserialize, Serialize};
+use tauri::{
+    AppHandle, Manager, Runtime, Wry,
+    plugin::{Builder, PluginHandle, TauriPlugin},
+};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::{FsExt, OpenOptions};
 
@@ -84,4 +88,48 @@ pub fn widget_take_actions(app: AppHandle) -> Result<String, String> {
     };
     let _ = fs::remove_file(path);
     Ok(text)
+}
+
+/// WidgetPlugin.kt, in the Android project: whether the widget is on the home screen, and
+/// asking the launcher to add it.
+struct WidgetPin<R: Runtime>(PluginHandle<R>);
+
+pub fn widget_plugin<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("neotes-widget")
+        .setup(|app, api| {
+            let handle = api.register_android_plugin("com.nxough13.neotes", "WidgetPlugin")?;
+            app.manage(WidgetPin(handle));
+            Ok(())
+        })
+        .build()
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetStatus {
+    placed: bool,
+    can_add: bool,
+}
+
+#[derive(Deserialize)]
+struct Asked {
+    asked: bool,
+}
+
+#[tauri::command]
+pub fn widget_status(app: AppHandle) -> Result<WidgetStatus, String> {
+    app.state::<WidgetPin<Wry>>()
+        .0
+        .run_mobile_plugin("status", ())
+        .map_err(|error| error.to_string())
+}
+
+/// Shows Android's "Add to home screen" popup. False when this phone's launcher cannot.
+#[tauri::command]
+pub fn widget_add(app: AppHandle) -> Result<bool, String> {
+    app.state::<WidgetPin<Wry>>()
+        .0
+        .run_mobile_plugin::<Asked>("add", ())
+        .map(|answer| answer.asked)
+        .map_err(|error| error.to_string())
 }

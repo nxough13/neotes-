@@ -41,7 +41,10 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(mobile::widget_plugin())
         .invoke_handler(tauri::generate_handler![
+            mobile::widget_status,
+            mobile::widget_add,
             mobile::backup_save,
             mobile::backup_pick,
             mobile::export_note,

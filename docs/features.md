@@ -210,3 +210,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Android app (src-tauri/gen/android): the phone pages as a real app. Sign in with the 6-digit email code. To-do reminders and class alerts are set on the phone itself (src/lib/androidAlerts.ts), so they come when Neotes is closed or offline; on by default, Settings > Notifications on this phone. Backups, restores and exports go through Android's file picker. Websites open in the phone's browser. Signed with a key kept in %USERPROFILE%\.neotes-android (never committed).
 - Android home screen widget (NeotesWidget.kt): the notebook page with Today, Words, Classes (week timetable) and To do tabs. Ticking works on it and reaches the app the next time it opens; "+" opens New neote; tapping the page opens Neotes. Never shows Passwords neotes.
 - Desktop widget: Classes is now a mini week timetable (Mon to Sat, today tinted, tap a class for its room and time), and a new To do tab lists every open to-do with its due date or neote, tickable. Tabs: Today, Words, Classes, To do.
+
+## 1.18.1 (2026-12-24)
+
+- Android: the Neotes icon on the launcher (adaptive, round and themed) and on alerts.
+- Android: once after the main guide (finished or skipped), "Add Neotes to your home screen?" with the launcher's own add popup, or the steps where it has none. Not shown when the widget is already placed. Settings > Home screen widget > Add widget for later.
+- Android widget: the lines no longer run past the page edge.

@@ -22,6 +22,7 @@ import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { ModeHint } from "./components/ModeHint";
 import { Guide } from "./components/Guide";
+import { WidgetOffer } from "./components/WidgetOffer";
 import { offerWelcome, startTour } from "./lib/guide";
 import { useAi } from "./lib/ai";
 import { NewNoteSheet } from "./components/NewNoteSheet";
@@ -575,6 +576,7 @@ function Neotes({ notes }: { notes: Note[] }) {
           }}
           onStartMain={goHome}
         />
+        <WidgetOffer />
 
         {sheet === null && ringingNow.length > 0 && (
           <ReminderCards ringing={ringingNow} now={now} onOpenNote={openNote} />

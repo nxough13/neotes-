@@ -382,6 +382,8 @@ function next() {
 }
 
 export const endTour = () => next();
+/** The main guide was finished or skipped on this device. */
+export const mainGuideDone = () => seen().includes("main");
 export const goStep = (step: number) => set({ step });
 
 /** Shows a mini guide the first time its part opens, after any guide that is showing. */

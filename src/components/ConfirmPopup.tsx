@@ -5,6 +5,8 @@ type Props = {
   title: string;
   text: string;
   confirm: string;
+  /** The safe choice. "Keep" unless given. */
+  cancel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -14,6 +16,7 @@ export function ConfirmPopup({
   title,
   text,
   confirm,
+  cancel = "Keep",
   onConfirm,
   onCancel,
 }: Props) {
@@ -58,7 +61,7 @@ export function ConfirmPopup({
             onClick={onCancel}
             className="h-10 rounded-button border-2 border-ink px-4"
           >
-            Keep
+            {cancel}
           </button>
           <button
             type="button"

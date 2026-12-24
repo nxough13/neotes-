@@ -1,6 +1,7 @@
 import { VERSION } from "../lib/update";
 import { CaptureKeys } from "./CaptureKeys";
 import { PhoneAlerts } from "./PhoneAlerts";
+import { HomeWidgetSettings } from "./HomeWidgetSettings";
 import { AiSettings } from "./AiSettings";
 import { BackupSettings } from "./BackupSettings";
 import { useEffect, useState } from "react";
@@ -199,6 +200,7 @@ export function SettingsSheet({
         <SyncSettings />
 
         <PhoneAlerts />
+        <HomeWidgetSettings />
         <AiSettings />
 
         <BackupSettings />

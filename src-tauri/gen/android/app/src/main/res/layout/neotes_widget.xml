@@ -33,10 +33,10 @@
         <ImageView android:importantForAccessibility="no" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginStart="4dp" android:layout_marginTop="4dp"
             android:background="@drawable/widget_shadow" />
         <FrameLayout android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginEnd="4dp"
-            android:layout_marginBottom="4dp" android:background="@drawable/widget_page">
-            <ImageView android:importantForAccessibility="no" android:layout_width="2dp" android:layout_height="match_parent" android:layout_marginStart="22dp" android:background="#FF9C85" />
+            android:layout_marginBottom="4dp" android:padding="3dp" android:background="@drawable/widget_page">
+            <ImageView android:importantForAccessibility="no" android:layout_width="2dp" android:layout_height="match_parent" android:layout_marginStart="19dp" android:background="#FF9C85" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-                android:paddingStart="24dp" android:paddingTop="3dp" android:paddingBottom="3dp">
+                android:paddingStart="21dp" android:paddingTop="0dp" android:paddingBottom="2dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal"
                     android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="12dp">
                     <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
@@ -152,7 +152,7 @@
                 <LinearLayout android:id="@+id/week" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
                     android:orientation="vertical" android:paddingEnd="8dp" android:paddingTop="2dp" android:visibility="gone">
                     <ImageView android:id="@+id/week_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-                        android:layout_marginStart="-22dp" android:scaleType="fitXY" android:contentDescription="@string/widget_week" />
+                        android:layout_marginStart="-19dp" android:scaleType="fitXY" android:contentDescription="@string/widget_week" />
                     <TextView android:id="@+id/week_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp"
                         android:paddingTop="2dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="12sp" />
                 </LinearLayout>
