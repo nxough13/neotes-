@@ -14,6 +14,9 @@ import { startCloud } from "./lib/cloud";
 import { watchForUpdates } from "./lib/update";
 import { removeExpired } from "./lib/db";
 import { isTauri } from "@tauri-apps/api/core";
+import { android, desktop } from "./lib/platform";
+import { startAndroidAlerts } from "./lib/androidAlerts";
+import { startAndroidWidget } from "./lib/androidWidget";
 
 /** The quick capture box (Ctrl+Alt+Space) is its own small window of the laptop app. */
 const capture = new URLSearchParams(window.location.search).has("capture");
@@ -27,12 +30,15 @@ if (!capture && !widget) {
   // Only the main window syncs: it notices what the box saves.
   startCloud();
   startAutoBackup();
+  if (android) {
+    startAndroidAlerts();
+    startAndroidWidget();
+  }
 }
 // In a browser (the phone app), Neotes fills the screen and keeps working offline.
-if (!isTauri()) {
-  document.documentElement.classList.add("web");
-  void watchForUpdates();
-}
+if (!desktop) document.documentElement.classList.add("web");
+// Only the web app updates itself; the Android app is updated by installing a new one.
+if (!isTauri()) void watchForUpdates();
 // Asks Windows' web view not to clear the notes when the disk is nearly full.
 void navigator.storage?.persist?.();
 

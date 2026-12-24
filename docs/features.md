@@ -204,3 +204,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 ## 1.17.0 (2026-12-24)
 
 - Desktop widget (laptop): a small notebook page (Design 2) in its own window that rests under every other window, owned by the desktop window so Show desktop (Win+D) should leave it visible. Drag it by the dots; it remembers its spot and comes back when Neotes starts. Tabs: Today (to-dos and classes, tick boxes work on it, "N LEFT"), Words (word of the day), Classes (today, or the next one). Clicking the page opens Neotes like Ctrl+Alt+Q; "+" opens New neote. Passwords neotes are never read by it. On by default; Settings > Desktop widget turns it off.
+
+## 1.18.0 (2026-12-24)
+
+- Android app (src-tauri/gen/android): the phone pages as a real app. Sign in with the 6-digit email code. To-do reminders and class alerts are set on the phone itself (src/lib/androidAlerts.ts), so they come when Neotes is closed or offline; on by default, Settings > Notifications on this phone. Backups, restores and exports go through Android's file picker. Websites open in the phone's browser. Signed with a key kept in %USERPROFILE%\.neotes-android (never committed).
+- Android home screen widget (NeotesWidget.kt): the notebook page with Today, Words, Classes (week timetable) and To do tabs. Ticking works on it and reaches the app the next time it opens; "+" opens New neote; tapping the page opens Neotes. Never shows Passwords neotes.
+- Desktop widget: Classes is now a mini week timetable (Mon to Sat, today tinted, tap a class for its room and time), and a new To do tab lists every open to-do with its due date or neote, tickable. Tabs: Today, Words, Classes, To do.

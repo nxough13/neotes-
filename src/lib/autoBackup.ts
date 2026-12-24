@@ -1,6 +1,7 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { makeBackup } from "./backup";
 import { dayKey } from "./dates";
+import { desktop } from "./platform";
 
 /** The day of the last automatic backup, like 2026-12-23. */
 export const AUTO_KEY = "neotes-auto-backup";
@@ -8,7 +9,7 @@ const CHECK_EVERY_MS = 60 * 60_000;
 
 /** Laptop app only: once a day, a backup in Documents\Neotes backups. Call once, when Neotes starts. */
 export function startAutoBackup() {
-  if (!isTauri()) return;
+  if (!desktop) return;
   const check = async () => {
     const day = dayKey(new Date());
     if (localStorage.getItem(AUTO_KEY) === day) return;

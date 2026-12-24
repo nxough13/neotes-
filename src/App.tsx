@@ -1,4 +1,3 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -60,6 +59,8 @@ import { useClassAlerts } from "./lib/classAlerts";
 import { useReminders } from "./lib/useReminders";
 import { ringing } from "./lib/reminders";
 import { ReminderCards } from "./components/ReminderCards";
+import { android, desktop } from "./lib/platform";
+import { takeWidgetActions } from "./lib/androidWidget";
 
 const UNDO_MS = 10_000;
 
@@ -96,8 +97,8 @@ const rivalOf = (note: Note, notes: Note[]) =>
       (other.id === note.conflictOf || other.conflictOf === note.id),
   );
 
-/** In a browser, as the phone app, rather than the laptop app. */
-const web = !isTauri();
+/** The phone layout: in a browser, or the Android app. */
+const web = !desktop;
 
 /** A screen wide enough for the list and a neote side by side. */
 function useWide() {
@@ -124,6 +125,29 @@ function Neotes({ notes }: { notes: Note[] }) {
   const look = useLook();
   const cloud = useCloud();
   const ai = useAi();
+  // What was done on the Android home screen widget: ticks, and "+" for a new neote.
+  useEffect(() => {
+    if (!android) return;
+    const take = () =>
+      void takeWidgetActions()
+        .then((wantsNew) => {
+          if (!wantsNew) return;
+          open.goHome();
+          setSheet("new");
+        })
+        .catch(console.error);
+    take();
+    const visible = () => document.visibilityState === "visible" && take();
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("focus", take);
+    const timer = setInterval(visible, 3000);
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", take);
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The "+" on the desktop widget opens Neotes on "make a neote".
   useEffect(() => {
     if (web) return;
@@ -171,9 +195,10 @@ function Neotes({ notes }: { notes: Note[] }) {
   const [syncMenu, setSyncMenu] = useState(false);
   const updateReady = useUpdateReady();
   const now = useNow();
-  useClassAlerts(notes);
+  // On Android, alerts are set on the phone ahead of time (androidAlerts.ts) instead.
+  useClassAlerts(android ? [] : notes);
   const tasks = useMemo(() => findTasks(notes), [notes]);
-  useReminders(tasks);
+  useReminders(android ? [] : tasks);
   const ringingNow = useMemo(() => ringing(tasks, now), [tasks, now]);
   const openCapture = () => {
     void saveNow();

@@ -1,5 +1,7 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import type { JSONContent } from "@tiptap/react";
+import { android, desktop } from "./platform";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 export type Website = {
   id: string;
@@ -79,7 +81,7 @@ type Page = { html: string; url: string };
 export async function lookUp(
   url: string,
 ): Promise<{ title: string | null; icon: string | null }> {
-  if (!isTauri()) return { title: null, icon: null };
+  if (!desktop) return { title: null, icon: null };
   const page = await invoke<Page>("website_page", { url });
   const { title, iconUrl } = readPage(page.html, page.url);
   const data = await invoke<string>("website_icon", { url: iconUrl }).catch(
@@ -117,6 +119,7 @@ async function shrink(data: string): Promise<string> {
 }
 
 export async function openWebsite(url: string) {
-  if (isTauri()) await invoke("website_open", { url });
+  if (desktop) await invoke("website_open", { url });
+  else if (android) await openUrl(url);
   else window.open(url, "_blank", "noopener");
 }

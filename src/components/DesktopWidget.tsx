@@ -320,7 +320,7 @@ function TodayPage({
 }
 
 /** The same word all day, a different one tomorrow; words not learned yet come first. */
-function wordOfTheDay(words: Word[], today: string): Word | null {
+export function wordOfTheDay(words: Word[], today: string): Word | null {
   const pool = words.filter((word) => !word.learned && word.meaning);
   const from = pool.length ? pool : words.filter((word) => word.meaning);
   if (from.length === 0) return null;
@@ -373,7 +373,7 @@ function WordPage({
 }
 
 /** A class's own color, as light paper colors: the widget does not follow the dark theme. */
-const lessonColors: Record<NoteColor, string> = {
+export const lessonColors: Record<NoteColor, string> = {
   yellow: "#FFD43B",
   orange: "#FFB35C",
   coral: "#FF9C85",

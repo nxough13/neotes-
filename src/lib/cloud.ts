@@ -7,6 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "./cloudConfig";
 import { db, type Note } from "./db";
 import { sendAlerts } from "./push";
 import { sync, type Remote, type Row } from "./sync";
+import { android, desktop } from "./platform";
 
 const ENABLED_KEY = "neotes-sync";
 const PENDING_KEY = "neotes-signing-in";
@@ -207,9 +208,12 @@ export async function sendSignInEmail(email: string) {
   set({ problem: null });
   try {
     // A link opens in the browser, which hands the sign-in over to this address.
-    const emailRedirectTo = isTauri()
+    // On Android the 6-digit code is the way in; a link opens the web app.
+    const emailRedirectTo = desktop
       ? await invoke<string>("sign_in_wait")
-      : window.location.origin;
+      : android
+        ? "https://neotes.neotes.workers.dev"
+        : window.location.origin;
     const { error } = await supabase!.auth.signInWithOtp({
       email,
       options: { emailRedirectTo },

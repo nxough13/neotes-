@@ -1,21 +1,58 @@
+#[cfg(desktop)]
 mod backup;
+#[cfg(desktop)]
 mod capture;
+#[cfg(desktop)]
 mod clipboard;
+#[cfg(desktop)]
 mod export;
+#[cfg(mobile)]
+mod mobile;
+#[cfg(desktop)]
 mod panel;
+#[cfg(desktop)]
 mod placement;
+#[cfg(desktop)]
 mod sign_in;
+#[cfg(desktop)]
 mod tray;
+#[cfg(desktop)]
 mod website;
+#[cfg(desktop)]
 mod widget;
 
+#[cfg(desktop)]
 use tauri::{Manager, WindowEvent};
+#[cfg(desktop)]
 use tauri_plugin_autostart::MacosLauncher;
+#[cfg(desktop)]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Passed by Windows at sign-in, so Neotes can start quietly under other windows.
+#[cfg(desktop)]
 const AUTOSTART_FLAG: &str = "--autostart";
 
+/// The phone app: one full-screen window, and a home screen widget drawn by Android.
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            mobile::backup_save,
+            mobile::backup_pick,
+            mobile::export_note,
+            mobile::widget_save,
+            mobile::widget_take_actions,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Neotes");
+}
+
+#[cfg(desktop)]
 pub fn run() {
     let show_hide = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyQ);
     let switch_mode = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
@@ -46,6 +83,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             panel::panel_state,

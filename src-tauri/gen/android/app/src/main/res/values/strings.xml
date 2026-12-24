@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">"Neotes"</string>
+    <string name="main_activity_title">"Neotes"</string>
+    <string name="widget_description">Today\'s to-dos and classes, the word of the day, your week and your to-dos</string>
+    <string name="widget_wordmark">neotes.</string>
+    <string name="widget_new">New neote</string>
+    <string name="widget_tick">Tick</string>
+    <string name="widget_class">class</string>
+    <string name="widget_week">This week\'s classes</string>
+    <string name="widget_footer">Tap to open Neotes</string>
+</resources>

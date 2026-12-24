@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { desktop } from "./platform";
 
 /** Where the panel docks. Mirrors Corner in src-tauri/src/placement.rs. */
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -26,10 +27,10 @@ const initial: PanelState = {
  */
 export function usePanel() {
   const [state, setState] = useState(initial);
-  const [loaded, setLoaded] = useState(!isTauri());
+  const [loaded, setLoaded] = useState(!desktop);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!desktop) return;
     const refresh = () =>
       invoke<PanelState>("panel_state").then((state) => {
         setState(state);
@@ -50,7 +51,7 @@ export function usePanel() {
     inBrowser: (state: PanelState) => PanelState,
     args?: Record<string, unknown>,
   ) => {
-    if (isTauri()) invoke(command, args).catch(console.error);
+    if (desktop) invoke(command, args).catch(console.error);
     else setState(inBrowser);
   };
 

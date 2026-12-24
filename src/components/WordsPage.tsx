@@ -1,4 +1,3 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { toTags } from "../lib/websites";
@@ -19,6 +18,7 @@ import { TickBox } from "./TickBox";
 import { TitleInput } from "./TitleInput";
 import { WordCard } from "./WordCard";
 import { useMiniGuide } from "../lib/guide";
+import { desktop } from "../lib/platform";
 
 type Sort = "newest" | "az";
 
@@ -342,7 +342,7 @@ export function WordsPage(props: PageProps) {
             <p className="mt-3 text-sm">
               Type a word and press Enter. English meanings come from the Free
               Dictionary, Tagalog ones from Wiktionary.
-              {isTauri() && " In any neote, select a word and press Ctrl+D."}
+              {desktop && " In any neote, select a word and press Ctrl+D."}
             </p>
           )}
         </div>

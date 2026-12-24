@@ -4,7 +4,7 @@ import { PhoneAlerts } from "./PhoneAlerts";
 import { AiSettings } from "./AiSettings";
 import { BackupSettings } from "./BackupSettings";
 import { useEffect, useState } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { modes } from "./ModeHint";
 import type { Corner } from "../lib/panel";
 import type { Look, Theme } from "../lib/theme";
@@ -12,11 +12,12 @@ import { setReminder, useReminder } from "../lib/unopened";
 import { Sheet } from "./Sheet";
 import { tours } from "../lib/guide";
 import { SyncSettings } from "./SyncSettings";
+import { desktop } from "../lib/platform";
 
 const themes: Record<Theme, string> = {
   dark: "Dark",
   light: "Light",
-  system: isTauri() ? "Follow Windows" : "Follow phone",
+  system: desktop ? "Follow Windows" : "Follow phone",
 };
 
 const corners: Record<Corner, string> = {
@@ -26,8 +27,6 @@ const corners: Record<Corner, string> = {
   "bottom-right": "Bottom right",
 };
 
-/** The laptop app; in a browser (the phone app) there are no window settings. */
-const desktop = isTauri();
 /** Shortcuts are only worth listing where there is a keyboard and mouse. */
 const keyboard = desktop || window.matchMedia("(pointer: fine)").matches;
 
@@ -78,12 +77,12 @@ export function SettingsSheet({
 
   const [widgetOn, setWidgetOn] = useState(false);
   useEffect(() => {
-    if (isTauri())
+    if (desktop)
       invoke<boolean>("widget_on").then(setWidgetOn).catch(console.error);
   }, []);
 
   useEffect(() => {
-    if (isTauri())
+    if (desktop)
       invoke<Autostart>("autostart_state")
         .then(setAutostart)
         .catch(console.error);

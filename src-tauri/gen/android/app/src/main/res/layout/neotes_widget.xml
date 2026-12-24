@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="6dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="6dp">
+        <TextView android:id="@+id/wordmark" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/widget_wordmark" android:textColor="#F4F1EA" android:textSize="18sp" android:textStyle="bold"
+            android:shadowColor="#000000" android:shadowDx="2" android:shadowDy="2" android:shadowRadius="1" />
+        <FrameLayout android:id="@+id/plus" android:layout_width="30dp" android:layout_height="30dp" android:background="@drawable/widget_plus"
+            android:contentDescription="@string/widget_new">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:src="@drawable/widget_plus_icon"
+                android:contentDescription="@null" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingStart="10dp">
+        <TextView android:id="@+id/tab_today" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_marginEnd="3dp"
+            android:background="@drawable/widget_tab_off" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp"
+            android:text="Today" android:textColor="#111111" android:textSize="12.5sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tab_words" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_marginEnd="3dp"
+            android:background="@drawable/widget_tab_off" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp"
+            android:text="Words" android:textColor="#111111" android:textSize="12.5sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tab_classes" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_marginEnd="3dp"
+            android:background="@drawable/widget_tab_off" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp"
+            android:text="Classes" android:textColor="#111111" android:textSize="12.5sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tab_todo" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_marginEnd="3dp"
+            android:background="@drawable/widget_tab_off" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp"
+            android:text="To do" android:textColor="#111111" android:textSize="12.5sp" android:textStyle="bold" />
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="-2dp">
+        <ImageView android:importantForAccessibility="no" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginStart="4dp" android:layout_marginTop="4dp"
+            android:background="@drawable/widget_shadow" />
+        <FrameLayout android:id="@+id/page" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginEnd="4dp"
+            android:layout_marginBottom="4dp" android:background="@drawable/widget_page">
+            <ImageView android:importantForAccessibility="no" android:layout_width="2dp" android:layout_height="match_parent" android:layout_marginStart="22dp" android:background="#FF9C85" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+                android:paddingStart="24dp" android:paddingTop="3dp" android:paddingBottom="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal"
+                    android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="12dp">
+                    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="17sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/title_side" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+                </LinearLayout>
+                <ImageView android:importantForAccessibility="no" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+
+                <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical">
+            <LinearLayout android:id="@+id/row0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check0" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box0" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule0" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+            <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check1" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box1" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule1" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+            <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check2" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box2" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule2" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+            <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check3" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box3" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule3" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+            <LinearLayout android:id="@+id/row4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check4" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box4" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule4" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+            <LinearLayout android:id="@+id/row5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="12dp">
+                <FrameLayout android:id="@+id/check5" android:layout_width="26dp" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/box5" android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center"
+                        android:src="@drawable/widget_check_off" android:contentDescription="@string/widget_tick" />
+                </FrameLayout>
+                <TextView android:id="@+id/text5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="4dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="14sp" android:fontFamily="sans-serif" />
+                <TextView android:id="@+id/pill5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_pill" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/widget_class"
+                    android:textColor="#111111" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/side5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+                    android:maxWidth="110dp" android:singleLine="true" android:ellipsize="end" android:textColor="#6A5F3A" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+            <ImageView android:importantForAccessibility="no" android:id="@+id/rule5" android:layout_width="match_parent" android:layout_height="1dp" android:background="#EADFB8" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/word" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical" android:paddingStart="10dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:visibility="gone">
+                    <TextView android:id="@+id/word_meaning" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:maxLines="4" android:ellipsize="end" android:lineSpacingExtra="4dp" android:textColor="#111111" android:textSize="14sp" />
+                    <TextView android:id="@+id/word_example" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                        android:maxLines="3" android:ellipsize="end" android:lineSpacingExtra="4dp" android:textColor="#6A5F3A" android:textSize="13sp"
+                        android:textStyle="italic" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/week" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical" android:paddingEnd="8dp" android:paddingTop="2dp" android:visibility="gone">
+                    <ImageView android:id="@+id/week_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                        android:layout_marginStart="-22dp" android:scaleType="fitXY" android:contentDescription="@string/widget_week" />
+                    <TextView android:id="@+id/week_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="4dp"
+                        android:paddingTop="2dp" android:singleLine="true" android:ellipsize="end" android:textColor="#111111" android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:paddingStart="10dp" android:paddingTop="8dp" android:textColor="#6A5F3A" android:textSize="13sp" android:visibility="gone" />
+
+                <TextView android:id="@+id/footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="10dp"
+                    android:paddingBottom="2dp" android:singleLine="true" android:text="@string/widget_footer" android:textColor="#9A9080" android:textSize="11sp" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
+</LinearLayout>

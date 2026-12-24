@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "What the main window is allowed to do",
   "windows": ["main", "capture", "widget"],
-  "permissions": ["core:default", "core:window:allow-start-dragging", "notification:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "notification:default", "opener:allow-open-url", "notification:allow-cancel", "notification:allow-get-pending"]
 }

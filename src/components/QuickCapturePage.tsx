@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { isTauri } from "@tauri-apps/api/core";
 import { Check, FilePlus2, Plus, Search, Sparkles } from "lucide-react";
 import type { JSONContent } from "@tiptap/react";
 import { useAi } from "../lib/ai";
@@ -26,6 +25,7 @@ import { noteTypes } from "../lib/noteTypes";
 import { same } from "../lib/same";
 import { Sheet } from "./Sheet";
 import { useMiniGuide } from "../lib/guide";
+import { desktop } from "../lib/platform";
 
 const emptyPage = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -213,7 +213,7 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
             Quick capture
           </h2>
           <span className="truncate text-xs opacity-70">
-            {isTauri()
+            {desktop
               ? "Ctrl+Alt+J jots here from anywhere"
               : "Jot things down, sort them later"}
           </span>

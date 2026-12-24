@@ -10,6 +10,7 @@ import {
   type RestorePlan,
 } from "../lib/backup";
 import { AUTO_KEY } from "../lib/autoBackup";
+import { desktop } from "../lib/platform";
 
 const button =
   "rounded-button border-2 border-ink px-3 py-2 font-bold disabled:opacity-50";
@@ -26,7 +27,8 @@ const when = (at: number) =>
 
 /** Settings: save everything to one file, and bring it back from one. */
 export function BackupSettings() {
-  const desktop = isTauri();
+  // The laptop and Android apps save and open files through their own pickers.
+  const app = isTauri();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<{
@@ -42,7 +44,7 @@ export function BackupSettings() {
     try {
       const text = JSON.stringify(await makeBackup());
       const name = backupName(new Date());
-      if (desktop) {
+      if (app) {
         if (await invoke<boolean>("backup_save", { name, text }))
           setMessage("Backup saved.");
       } else {
@@ -77,7 +79,7 @@ export function BackupSettings() {
 
   const pick = async () => {
     setMessage("");
-    if (!desktop) return picker.current?.click();
+    if (!app) return picker.current?.click();
     try {
       const text = await invoke<string | null>("backup_pick");
       if (text !== null) await look(text);
