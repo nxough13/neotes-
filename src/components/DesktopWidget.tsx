@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, Plus } from "lucide-react";
 import { db, isLive } from "../lib/db";
-import { dayKey, timeText } from "../lib/dates";
+import { addDays, dayKey, parseDay, timeText } from "../lib/dates";
 import {
   byTime,
   editTask,
@@ -20,6 +20,7 @@ import {
 } from "../lib/schedule";
 import { useNow } from "../lib/useNow";
 import { wordsIn, type Word } from "../lib/words";
+import type { NoteColor } from "../lib/noteTypes";
 
 /** The widget's own colors: it is always a light paper page, whatever the theme. */
 const ink = "#111";
@@ -32,11 +33,12 @@ const tabs = [
   { id: "today", name: "Today", color: "#FFD43B" },
   { id: "words", name: "Words", color: "#9CC9FF" },
   { id: "classes", name: "Classes", color: "#FFB86B" },
+  { id: "todo", name: "To do", color: "#8CE0B8" },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
 const TAB_KEY = "neotes-widget-tab";
-const ROWS = 5;
+const ROWS = 6;
 const ROW = 26;
 
 const openNeotes = () => void invoke("widget_open").catch(console.error);
@@ -114,7 +116,7 @@ export function DesktopWidget() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(one.id)}
-                className="relative rounded-t-[9px] border-2 border-b-0 px-2.5 text-[12.5px] font-bold"
+                className="relative rounded-t-[9px] border-2 border-b-0 px-2 text-[12.5px] font-bold"
                 style={{
                   borderColor: ink,
                   color: ink,
@@ -159,8 +161,10 @@ export function DesktopWidget() {
             <TodayPage notes={live} today={today} now={now} accent={color} />
           ) : tab === "words" ? (
             <WordPage notes={live} today={today} />
-          ) : (
+          ) : tab === "classes" ? (
             <ClassesPage notes={live} today={today} now={now} />
+          ) : (
+            <TodoPage notes={live} />
           )}
           <p
             className="absolute bottom-1 left-8 text-[11px]"
@@ -368,6 +372,26 @@ function WordPage({
   );
 }
 
+/** A class's own color, as light paper colors: the widget does not follow the dark theme. */
+const lessonColors: Record<NoteColor, string> = {
+  yellow: "#FFD43B",
+  orange: "#FFB35C",
+  coral: "#FF9C85",
+  pink: "#FFB0D6",
+  lilac: "#C9B6FF",
+  blue: "#9CC9FF",
+  green: "#8CE0B8",
+  white: "#FFFFFF",
+};
+
+const GRID = 112;
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const monthDay = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+/** The school week as a tiny timetable, Monday to Saturday (Sunday too when it has classes). */
 function ClassesPage({
   notes,
   today,
@@ -377,48 +401,196 @@ function ClassesPage({
   today: string;
   now: Date;
 }) {
-  const classes = classesOn(notes, today);
-  if (classes.length === 0) {
-    const next = nextClass(notes, now);
+  const [picked, setPicked] = useState<string | null>(null);
+  const monday = addDays(today, -((parseDay(today).getDay() + 6) % 7));
+  const all = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const byDay = new Map(all.map((day) => [day, classesOn(notes, day)]));
+  const days = all.filter(
+    (day, index) => index < 6 || byDay.get(day)!.length > 0,
+  );
+  const week = days.flatMap((day) => byDay.get(day)!);
+
+  if (week.length === 0)
     return (
       <>
-        <Heading title="No classes today" />
-        {next ? (
-          <Empty
-            text={`Next: ${new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(next.day + "T00:00"))} ${timeText(next.start)} · ${shortName(next.lesson)}`}
-          />
-        ) : (
-          <Empty text="Add classes in a Schedule neote." />
-        )}
+        <Heading title="This week" />
+        <Empty text="Add classes in a Schedule neote." />
       </>
     );
-  }
+
+  // 8 AM to 6 PM, or wider when a class is outside that.
+  const from = Math.min(8, ...week.map((one) => Math.floor(one.start / 60)));
+  const until = Math.max(18, ...week.map((one) => Math.ceil(one.end / 60)));
+  const perHour = GRID / (until - from);
+  const keyOf = (one: ClassTime) =>
+    `${one.day}/${one.note.id}/${one.lesson.id}`;
+  const chosen = week.find((one) => keyOf(one) === picked) ?? null;
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const next =
+    byDay.get(today)?.find((one) => !one.cancelled && one.end > minute) ??
+    nextClass(notes, now);
+  const todayCount =
+    byDay.get(today)?.filter((one) => !one.cancelled).length ?? 0;
+  const line = chosen
+    ? `${shortName(chosen.lesson)}${chosen.room ? ` · ${chosen.room}` : ""} · ${weekday.format(parseDay(chosen.day))} ${timeText(chosen.start)}–${timeText(chosen.end)}${chosen.cancelled ? " · cancelled" : ""}`
+    : `${todayCount === 0 ? "No classes today" : `${todayCount} today`}${
+        next
+          ? ` · Next: ${next.day === today ? "" : `${weekday.format(parseDay(next.day))} `}${timeText(next.start)} · ${shortName(next.lesson)}`
+          : ""
+      }`;
+
+  return (
+    <div className="-ml-5">
+      <div className="flex h-[30px] items-center justify-between pl-5">
+        <b className="font-display text-[16px]">This week</b>
+        <span className="text-[11px] font-bold" style={{ color: faint }}>
+          {monthDay.format(parseDay(days[0]))}–
+          {monthDay.format(parseDay(days[days.length - 1]))}
+        </span>
+      </div>
+      <div className="flex gap-[2px] pl-[22px]">
+        {days.map((day) => (
+          <div
+            key={day}
+            className="flex-1 rounded-[5px] border-[1.5px] text-center text-[10px] leading-[12px] font-bold"
+            style={
+              day === today
+                ? { background: "#FFB86B", borderColor: ink }
+                : { borderColor: "transparent" }
+            }
+          >
+            {weekday.format(parseDay(day)).slice(0, 1)}
+            <br />
+            {parseDay(day).getDate()}
+          </div>
+        ))}
+      </div>
+      <div className="mt-[2px] flex gap-[2px]">
+        <div className="relative w-5 shrink-0" style={{ height: GRID }}>
+          {Array.from({ length: until - from }, (_, index) => from + index)
+            .filter((hour) => (hour - from) % 2 === 0)
+            .map((hour) => (
+              <span
+                key={hour}
+                className="absolute left-0 text-[9px] leading-none"
+                style={{ top: (hour - from) * perHour, color: faint }}
+              >
+                {hour % 12 || 12}
+                {hour < 12 ? "a" : "p"}
+              </span>
+            ))}
+        </div>
+        {days.map((day) => {
+          const classes = byDay.get(day)!;
+          return (
+            <div
+              key={day}
+              className="relative flex-1"
+              style={{
+                height: GRID,
+                background:
+                  day === today ? "rgb(255 184 107 / 0.18)" : undefined,
+                backgroundImage: `repeating-linear-gradient(${rule} 0 1px, transparent 1px ${perHour}px)`,
+              }}
+            >
+              {classes.length === 0 && day === today && (
+                <span
+                  className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[9px] italic"
+                  style={{ color: faint }}
+                >
+                  free day
+                </span>
+              )}
+              {classes.map((one) => {
+                const key = keyOf(one);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    title={`${one.lesson.subject} ${timeText(one.start)}–${timeText(one.end)}`}
+                    onClick={(event) => {
+                      // Picking a class shows its details; it does not open Neotes.
+                      event.stopPropagation();
+                      setPicked(key === picked ? null : key);
+                    }}
+                    className={`absolute inset-x-[1px] overflow-hidden rounded-[3px] px-[2px] text-left text-[8.5px] leading-[10px] font-bold ${one.cancelled ? "line-through opacity-50" : ""}`}
+                    style={{
+                      top: (one.start / 60 - from) * perHour,
+                      height: Math.max(
+                        10,
+                        ((one.end - one.start) / 60) * perHour,
+                      ),
+                      background: lessonColors[one.lesson.color] ?? "#FFB86B",
+                      border: `${key === picked ? 2 : 1}px solid ${ink}`,
+                    }}
+                  >
+                    {shortName(one.lesson)}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <p className="truncate pt-1 pl-5 text-[11.5px] font-medium">{line}</p>
+    </div>
+  );
+}
+
+const dueText = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+});
+
+/** Every open to-do, from every neote: dated ones first, soonest first. Ticking works here too. */
+function TodoPage({ notes }: { notes: Parameters<typeof findTasks>[0] }) {
+  const open = findTasks(notes)
+    .filter((task) => !task.checked)
+    .sort(
+      (a, b) =>
+        (a.day ?? "9999").localeCompare(b.day ?? "9999") ||
+        (a.start ?? 24 * 60) - (b.start ?? 24 * 60),
+    );
+  const shown = open.slice(0, open.length > ROWS ? ROWS - 1 : ROWS);
   return (
     <>
-      <Heading title="Classes today" side={`${classes.length}`} />
-      {classes.slice(0, ROWS).map((one) => (
+      <Heading
+        title="To do"
+        side={open.length ? `${open.length} OPEN` : undefined}
+      />
+      {open.length === 0 && <Empty text="All done. Nothing open." />}
+      {shown.map((task) => (
         <div
-          key={`${one.note.id}/${one.lesson.id}`}
+          key={taskKey(task)}
           className="flex items-center gap-2 text-[14px]"
           style={{ height: ROW }}
         >
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={false}
+            aria-label={task.text}
+            onClick={(event) => {
+              event.stopPropagation();
+              void editTask(task, { checked: true }).catch(console.error);
+            }}
+            className="grid size-[15px] shrink-0 place-items-center rounded-[4px] border-2"
+            style={{ borderColor: ink, background: "transparent" }}
+          />
+          <span className="min-w-0 flex-1 truncate">{task.text}</span>
           <span
-            className={`min-w-0 flex-1 truncate ${one.cancelled ? "line-through" : ""}`}
-            style={one.cancelled ? { color: "#9A9080" } : undefined}
-          >
-            {shortName(one.lesson)}
-            {one.room && <span style={{ color: faint }}> · {one.room}</span>}
-          </span>
-          <span
-            className="shrink-0 text-[11px] font-bold"
+            className="max-w-[40%] shrink-0 truncate text-[11px] font-bold"
             style={{ color: faint }}
           >
-            {one.cancelled
-              ? "cancelled"
-              : `${timeText(one.start)}–${timeText(one.end)}`}
+            {task.day
+              ? dueText.format(parseDay(task.day))
+              : task.note.title || "Untitled"}
           </span>
         </div>
       ))}
+      {open.length > shown.length && (
+        <Empty text={`+${open.length - shown.length} more in Neotes`} />
+      )}
     </>
   );
 }

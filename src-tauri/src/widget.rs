@@ -11,7 +11,7 @@ use crate::panel;
 const LABEL: &str = "widget";
 const FILE: &str = "widget.json";
 /// Logical pixels. The page inside is drawn to fit.
-const SIZE: (f64, f64) = (300.0, 268.0);
+const SIZE: (f64, f64) = (300.0, 294.0);
 const MARGIN: i32 = 24;
 
 #[derive(Serialize, Deserialize)]
