@@ -20,6 +20,7 @@ import { classesOn, type ClassTime } from "../lib/schedule";
 import { DayHours } from "./DayHours";
 import { PlanSheet } from "./PlanSheet";
 import { TickBox } from "./TickBox";
+import { useMiniGuide } from "../lib/guide";
 
 const views = { day: "Day", week: "Week", month: "Month" };
 type View = keyof typeof views;
@@ -41,6 +42,7 @@ const CLASSES_KEY = "neotes-planner-classes";
 
 /** To-dos from every neote, by day and time. */
 export function Planner({ tasks, notes, now, onOpenNote }: Props) {
+  useMiniGuide("planner");
   const today = dayKey(now);
   const [view, setView] = useState(savedView);
   const [day, setDay] = useState(today);

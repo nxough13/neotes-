@@ -10,6 +10,7 @@ import type { Corner } from "../lib/panel";
 import type { Look, Theme } from "../lib/theme";
 import { setReminder, useReminder } from "../lib/unopened";
 import { Sheet } from "./Sheet";
+import { tours } from "../lib/guide";
 import { SyncSettings } from "./SyncSettings";
 
 const themes: Record<Theme, string> = {
@@ -58,6 +59,7 @@ type Props = {
   corner: Corner;
   onDock: (corner: Corner) => void;
   onClose: () => void;
+  onGuide: (tour: string) => void;
 };
 
 export function SettingsSheet({
@@ -67,6 +69,7 @@ export function SettingsSheet({
   corner,
   onDock,
   onClose,
+  onGuide,
 }: Props) {
   const [autostart, setAutostart] = useState<Autostart>({
     available: false,
@@ -190,6 +193,43 @@ export function SettingsSheet({
             </dl>
           </section>
         )}
+
+        <section>
+          <h3 className="mb-1 font-medium">Show guide</h3>
+          <p className="mb-2 text-sm">
+            Replay the main guide, or the short guide for one part.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onGuide("main")}
+              className="rounded-button border-2 border-ink bg-accent px-3 py-1.5 text-sm font-bold text-on-type"
+            >
+              Main guide
+            </button>
+            <select
+              aria-label="Short guide for one part"
+              value=""
+              onChange={(event) =>
+                event.target.value && onGuide(event.target.value)
+              }
+              className="rounded-button border-2 border-ink bg-surface px-2 py-1.5 text-sm"
+            >
+              <option value="">Short guide for…</option>
+              {tours
+                .filter((tour) => tour.id !== "main")
+                .map((tour) => (
+                  <option key={tour.id} value={tour.id}>
+                    {tour.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <p className="mt-1 text-xs opacity-70">
+            A short guide points at buttons on its own page, so open that page
+            first for the best view.
+          </p>
+        </section>
 
         <p className="text-sm opacity-70">Neotes {VERSION}</p>
       </div>

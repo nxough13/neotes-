@@ -25,6 +25,7 @@ import { QUICK_ID, type Note } from "../lib/db";
 import { noteTypes } from "../lib/noteTypes";
 import { same } from "../lib/same";
 import { Sheet } from "./Sheet";
+import { useMiniGuide } from "../lib/guide";
 
 const emptyPage = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -41,6 +42,7 @@ type Props = {
  * archived or put in the Trash.
  */
 export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
+  useMiniGuide("capture");
   const [jot, setJot] = useState("");
   /** What is being added to a neote: a line, or the selected text. */
   const [adding, setAdding] = useState<Line | null>(null);
@@ -218,6 +220,7 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
           {ai.on && !empty && (
             <button
               type="button"
+              data-guide="sort"
               onClick={() => {
                 const lines = unsorted();
                 if (lines.length) setSorting(lines);
@@ -266,6 +269,7 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
           <EditorContent
             editor={editor}
             data-type="note"
+            data-guide="capture-lines"
             className="note-body flex flex-1 flex-col"
           />
         </div>

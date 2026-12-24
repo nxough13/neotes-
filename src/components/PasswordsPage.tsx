@@ -33,9 +33,11 @@ import { PinForm, pinProblem } from "./PinForm";
 import { Sheet } from "./Sheet";
 import { bigButton } from "./styles";
 import { TitleInput } from "./TitleInput";
+import { useMiniGuide } from "../lib/guide";
 
 /** One neote with many accounts, behind the PIN. */
 export function PasswordsPage(props: PageProps) {
+  useMiniGuide("password");
   const { note } = props;
   const open = useVaultOpen(note.content);
   const { synced, count } = vaultAttrs(note.content);

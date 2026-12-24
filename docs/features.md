@@ -193,3 +193,10 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 
 - "Delete forever?" and "Empty Trash" ask in a pop-up in the middle of the window instead of inside the tile. Keep has the focus; Escape or a tap outside keeps.
 - Password neotes have a fold-out "This is how your passwords are encrypted": the word "password" scrambled live with the same PBKDF2 + AES-GCM used for saved passwords (made-up PIN), and what is and is not encrypted. Encryption stays only on password neotes, as decided.
+
+## 1.16.0 (2026-12-24)
+
+- First-time guide: a welcome pop-up (Start or Skip) once on each device, then a 10-step guide that dims the screen, lights up one button and shows a bubble with the step count, Back, Next, Skip and Done. Steps: + button, your neotes, filter row, Search, Today strip, Quick capture, Planner, Trash and Archive, Sync, Settings. Laptop-only shortcuts are mentioned only on the laptop.
+- Mini guides, shown once the first time each part opens: inside a neote, To-do/Grocery, Reviewer, Words, Schedule, Passwords, Websites, Quick capture, Planner. Settings > Show guide replays the main guide or any mini guide.
+- Search looks inside unlocked Passwords neotes: account names, usernames, websites and notes, never passwords. Nothing readable is saved for it. Locked ones get a line "Unlock it to search inside".
+- Open tabs: when they do not fit, the edges fade and arrows appear; a Close all button saves first, then closes every tab.

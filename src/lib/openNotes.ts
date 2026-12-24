@@ -48,6 +48,15 @@ export function useOpenNotes(notes: Note[]) {
       void leave(open.active);
       setOpen(({ tabs }) => ({ tabs, active: null }));
     },
+    /** Saves what is being typed, then closes every tab and shows the neotes. */
+    closeAll() {
+      const ids = open.tabs;
+      void (async () => {
+        await saveNow();
+        for (const id of ids) await discardIfUntouched(id);
+      })();
+      setOpen({ tabs: [], active: null });
+    },
     closeTab(id: string) {
       void leave(id);
       setOpen(({ tabs, active }) => {

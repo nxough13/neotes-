@@ -39,6 +39,7 @@ export function TodayStrip({ tasks, next, now, onOpen }: Props) {
     <button
       type="button"
       title="Open the planner (Ctrl+P)"
+      data-guide="today"
       onClick={onOpen}
       className="mx-4 mb-1 block shrink-0 rounded-tile border-2 border-ink bg-paper px-3 py-2 text-left"
     >

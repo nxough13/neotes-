@@ -21,6 +21,7 @@ import { Study, type StudyMode } from "./Study";
 import { cardsOf } from "../lib/study";
 import { TitleInput } from "./TitleInput";
 import { TypeBar } from "./TypeBar";
+import { miniFor, useMiniGuide } from "../lib/guide";
 
 const emptyPage = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -29,6 +30,7 @@ const emptyPage = { type: "doc", content: [{ type: "paragraph" }] };
  * changes from another device, the planner or the history are taken in between.
  */
 export function NotePage(props: PageProps) {
+  useMiniGuide("neote", miniFor(props.note.type));
   const { note } = props;
   const [showFormat, setShowFormat] = useState(false);
   /** How often Ctrl+F was pressed since the find bar opened. 0 is closed. */

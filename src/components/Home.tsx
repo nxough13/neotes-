@@ -294,7 +294,7 @@ export const Home = memo(function Home({
             exams rest until you unarchive them.
           </p>
         )}
-        <ul className="grid grid-cols-2 gap-3">
+        <ul data-guide="tiles" className="grid grid-cols-2 gap-3">
           {shown.map((note) => (
             <li key={note.id} className="min-w-0">
               <Tile

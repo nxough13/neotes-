@@ -21,6 +21,9 @@ import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { ModeHint } from "./components/ModeHint";
+import { Guide } from "./components/Guide";
+import { offerWelcome, startTour } from "./lib/guide";
+import { useAi } from "./lib/ai";
 import { NewNoteSheet } from "./components/NewNoteSheet";
 import { NotePage } from "./components/NotePage";
 import { PasswordsPage } from "./components/PasswordsPage";
@@ -119,6 +122,12 @@ function Neotes({ notes }: { notes: Note[] }) {
   const wide = useWide();
   const look = useLook();
   const cloud = useCloud();
+  const ai = useAi();
+  // Once on each device, a little after it starts.
+  useEffect(() => {
+    const timer = setTimeout(offerWelcome, 1200);
+    return () => clearTimeout(timer);
+  }, []);
   const cloudText = cloud.enabled
     ? syncStatusText[cloud.status]
     : "Sync is off";
@@ -143,7 +152,7 @@ function Neotes({ notes }: { notes: Note[] }) {
     if (notes.some(strayCapture)) gatherCaptures().catch(console.error);
   }, [notes]);
   const open = useOpenNotes(openable);
-  const { tabs, active, closeTab } = open;
+  const { tabs, active, closeTab, closeAll } = open;
   const [planning, setPlanning] = useState(false);
   const [capturing, setCapturing] = useState(false);
   /** The planner or the Quick capture page is showing instead of a neote. */
@@ -433,6 +442,7 @@ function Neotes({ notes }: { notes: Note[] }) {
                   activeId={active.id}
                   onOpen={openNote}
                   onClose={closeTab}
+                  onCloseAll={closeAll}
                 />
                 <motion.div
                   key={active.id}
@@ -509,11 +519,26 @@ function Neotes({ notes }: { notes: Note[] }) {
               corner={panel.corner}
               onDock={panel.dock}
               onClose={closeSheet}
+              onGuide={(tour) => {
+                setSheet(null);
+                if (tour === "main") goHome();
+                // After the sheet has slid away.
+                setTimeout(() => startTour(tour), 350);
+              }}
             />
           )}
         </AnimatePresence>
 
         <ModeHint floating={panel.floating} loaded={panel.loaded} />
+
+        <Guide
+          context={{
+            laptop: !web,
+            signedIn: Boolean(cloud.email),
+            aiOn: ai.on,
+          }}
+          onStartMain={goHome}
+        />
 
         {sheet === null && ringingNow.length > 0 && (
           <ReminderCards ringing={ringingNow} now={now} onOpenNote={openNote} />

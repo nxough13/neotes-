@@ -17,6 +17,7 @@ import { PageFrame, type PageProps } from "./PageFrame";
 import { bigButton, textField } from "./styles";
 import { TickBox } from "./TickBox";
 import { TitleInput } from "./TitleInput";
+import { useMiniGuide } from "../lib/guide";
 
 const tagColors = ["bg-todo", "bg-reviewer", "bg-prompt", "bg-notes", "bg-words", "bg-pink", "bg-orange"];
 
@@ -35,6 +36,7 @@ async function change(noteId: string, edit: (websites: Website[]) => Website[]) 
 
 /** Links with a short note, grouped by tag. */
 export function WebsitesPage(props: PageProps) {
+  useMiniGuide("website");
   const { note } = props;
   const websites = websitesIn(note.content);
   const [text, setText] = useState("");

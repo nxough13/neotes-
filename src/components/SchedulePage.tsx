@@ -27,6 +27,7 @@ import { IconButton } from "./IconButton";
 import { Sheet } from "./Sheet";
 import { bigButton } from "./styles";
 import { TitleInput } from "./TitleInput";
+import { useMiniGuide } from "../lib/guide";
 
 const VIEW_KEY = "neotes-schedule-view";
 type View = "week" | "day";
@@ -58,6 +59,7 @@ type Open =
 
 /** A week that repeats: classes, shifts or any routine. */
 export function SchedulePage(props: PageProps) {
+  useMiniGuide("schedule");
   const { note, onOpen } = props;
   const schedule = scheduleIn(note.content);
   const words = wordsFor(schedule);

@@ -18,11 +18,13 @@ import { textField } from "./styles";
 import { TickBox } from "./TickBox";
 import { TitleInput } from "./TitleInput";
 import { WordCard } from "./WordCard";
+import { useMiniGuide } from "../lib/guide";
 
 type Sort = "newest" | "az";
 
 /** Words looked up and kept, with flashcards and a quiz. */
 export function WordsPage(props: PageProps) {
+  useMiniGuide("word");
   const { note } = props;
   const words = wordsIn(note.content);
   const [text, setText] = useState("");
