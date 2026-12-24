@@ -269,11 +269,23 @@ export async function changePin(from: string, to: string): Promise<boolean> {
   return raw !== null;
 }
 
-/** For a forgotten PIN: throws away every saved password, and the PIN. */
+/**
+ * For a forgotten PIN: throws away the PIN and every password it opens. Synced Passwords neotes
+ * have their own PIN and key, so they stay as they are.
+ */
 export async function eraseVault() {
   await db.transaction("rw", db.vault, db.notes, db.noteVersions, async () => {
     const notes = await db.notes.where("type").equals("password").toArray();
     for (const note of notes) {
+      if (vaultAttrs(note.content).lock) {
+        // Older copies from before it was synced can never be opened again.
+        await db.noteVersions
+          .where("noteId")
+          .equals(note.id)
+          .filter((version) => !vaultAttrs(version.content).lock)
+          .delete();
+        continue;
+      }
       await db.notes.put({
         ...note,
         content: startVault([]),

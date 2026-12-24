@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AccountChoice } from "./components/AccountChoice";
+import { PageCrash } from "./components/CrashScreen";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { ModeHint } from "./components/ModeHint";
@@ -46,6 +48,7 @@ import { createNote, db, QUICK_ID, updateNote, type Note } from "./lib/db";
 import { countTasks, countWords, toText } from "./lib/noteText";
 import { cardsOf } from "./lib/study";
 import { useOpenNotes } from "./lib/openNotes";
+import { isReadable } from "./lib/readable";
 import { usePanel } from "./lib/panel";
 import { findTasks } from "./lib/planner";
 import { useLook } from "./lib/theme";
@@ -115,12 +118,22 @@ function useWide() {
 }
 
 export default function App() {
-  const notes = useLiveQuery(() => db.notes.toArray());
+  const all = useLiveQuery(() => db.notes.toArray());
+  // One that cannot be shown must not take the rest down with it.
+  const notes = useMemo(() => all?.filter(isReadable), [all]);
   // Wait for the notes, so a remembered open note does not flash the home screen first.
-  return notes && <Neotes notes={notes} />;
+  return (
+    all && notes && <Neotes notes={notes} hidden={all.length - notes.length} />
+  );
 }
 
-function Neotes({ notes }: { notes: Note[] }) {
+type NeotesProps = {
+  notes: Note[];
+  /** How many more there are that cannot be shown. */
+  hidden: number;
+};
+
+function Neotes({ notes, hidden }: NeotesProps) {
   const panel = usePanel();
   const wide = useWide();
   const look = useLook();
@@ -351,6 +364,7 @@ function Neotes({ notes }: { notes: Note[] }) {
   const home = (
     <Home
       notes={listed}
+      hidden={hidden}
       tasks={tasks}
       now={now}
       activeId={side ? null : (active?.id ?? null)}
@@ -488,14 +502,16 @@ function Neotes({ notes }: { notes: Note[] }) {
                   transition={{ duration: 0.18 }}
                   className="min-h-0 flex-1"
                 >
-                  <Page
-                    key={active.type}
-                    note={active}
-                    rival={rivalOf(active, notes)}
-                    onOpen={openNote}
-                    grow={!panel.expanded}
-                    onDelete={(note) => void moveToTrash(note)}
-                  />
+                  <PageCrash onClose={() => closeTab(active.id)}>
+                    <Page
+                      key={active.type}
+                      note={active}
+                      rival={rivalOf(active, notes)}
+                      onOpen={openNote}
+                      grow={!panel.expanded}
+                      onDelete={(note) => void moveToTrash(note)}
+                    />
+                  </PageCrash>
                 </motion.div>
               </section>
             ) : (
@@ -577,6 +593,7 @@ function Neotes({ notes }: { notes: Note[] }) {
           onStartMain={goHome}
         />
         <WidgetOffer />
+        {cloud.otherAccount && <AccountChoice {...cloud.otherAccount} />}
 
         {sheet === null && ringingNow.length > 0 && (
           <ReminderCards ringing={ringingNow} now={now} onOpenNote={openNote} />

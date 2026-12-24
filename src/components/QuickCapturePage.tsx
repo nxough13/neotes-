@@ -5,6 +5,7 @@ import { Check, FilePlus2, Plus, Search, Sparkles } from "lucide-react";
 import type { JSONContent } from "@tiptap/react";
 import { useAi } from "../lib/ai";
 import { createNote, db, deleteForever, updateNote } from "../lib/db";
+import { readableNotes } from "../lib/readable";
 import { SortSheet, type Sorted } from "./SortSheet";
 
 /** Where lines that fit no neote go, when the person wants them out of Quick capture. */
@@ -165,7 +166,7 @@ export function QuickCapturePage({ note, notes, onOpenNote }: Props) {
     let unsortedId: string | null = null;
     const unsortedNeote = async () => {
       if (unsortedId) return unsortedId;
-      const there = (await db.notes.toArray()).find(
+      const there = (await readableNotes()).find(
         (one) =>
           capturable(one) &&
           !one.template &&

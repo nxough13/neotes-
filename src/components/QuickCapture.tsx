@@ -5,7 +5,8 @@ import "../lib/theme";
 import { useLiveQuery } from "dexie-react-hooks";
 import { QUICK_TITLE } from "../lib/capture";
 import { capturable, saveCapture } from "../lib/captureTo";
-import { db, isLive } from "../lib/db";
+import { isLive } from "../lib/db";
+import { readableNotes } from "../lib/readable";
 import { saveWord, wordListId } from "../lib/wordList";
 import { lookUp, type Lookup } from "../lib/words";
 import { bigButton } from "./styles";
@@ -22,7 +23,7 @@ export function QuickCapture() {
   const [done, setDone] = useState("");
   const [target, setTarget] = useState("quick");
   const [wordTarget, setWordTarget] = useState("latest");
-  const notes = useLiveQuery(() => db.notes.toArray(), []) ?? [];
+  const notes = useLiveQuery(readableNotes, []) ?? [];
   const recent = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
   const places = recent
     .filter((note) => capturable(note) && note.title !== QUICK_TITLE)

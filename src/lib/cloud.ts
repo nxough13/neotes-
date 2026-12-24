@@ -6,7 +6,14 @@ import { liveQuery } from "dexie";
 import { SUPABASE_KEY, SUPABASE_URL } from "./cloudConfig";
 import { db, type Note } from "./db";
 import { sendAlerts } from "./push";
-import { sync, type Remote, type Row } from "./sync";
+import {
+  OtherAccount,
+  switchAccount,
+  sync,
+  type Remote,
+  type Row,
+} from "./sync";
+import { readableNotes } from "./readable";
 import { android, desktop } from "./platform";
 
 const ENABLED_KEY = "neotes-sync";
@@ -28,6 +35,8 @@ export type Cloud = {
   problem: string | null;
   /** When this device last finished a sync, in milliseconds. */
   lastSynced: number | null;
+  /** Set while the neotes here belong to another account. Nothing syncs until the person chooses. */
+  otherAccount: { count: number; unsaved: number } | null;
 };
 
 let state: Cloud = {
@@ -38,6 +47,7 @@ let state: Cloud = {
   status: "idle",
   problem: null,
   lastSynced: Number(localStorage.getItem(LAST_KEY)) || null,
+  otherAccount: null,
 };
 const listeners = new Set<() => void>();
 
@@ -114,17 +124,21 @@ export async function syncNow() {
     await sync(remote, session.user.id);
     const lastSynced = Date.now();
     localStorage.setItem(LAST_KEY, String(lastSynced));
-    set({ status: "synced", problem: null, lastSynced });
+    set({ status: "synced", problem: null, lastSynced, otherAccount: null });
     // Reminders for phones. A problem here never makes the sync look failed.
     const { user, access_token } = session;
-    void db.notes
-      .toArray()
+    void readableNotes()
       .then((notes) => sendAlerts(notes, user.id, access_token))
       .catch((error) => console.error("Could not send alerts", error));
   } catch (error) {
-    // Notes are safe on this device, and the next sync picks up where this one stopped.
-    console.error("Could not sync", error);
-    set({ status: isOffline(error) ? "offline" : "error" });
+    if (error instanceof OtherAccount) {
+      const { count, unsaved } = error;
+      set({ status: "idle", otherAccount: session && { count, unsaved } });
+    } else {
+      // Notes are safe on this device, and the next sync picks up where this one stopped.
+      console.error("Could not sync", error);
+      set({ status: isOffline(error) ? "offline" : "error" });
+    }
   }
   running = false;
   if (again) {
@@ -138,7 +152,12 @@ function changeSession(next: Session | null) {
   session = next;
   if (!changedPerson) return;
   if (next) setPendingEmail(null);
-  set({ email: next?.user.email ?? null, status: "idle", problem: null });
+  set({
+    email: next?.user.email ?? null,
+    status: "idle",
+    problem: null,
+    otherAccount: null,
+  });
   // Not inside this callback: Supabase waits for it to finish.
   setTimeout(async () => {
     await supabase!.removeAllChannels();
@@ -258,8 +277,21 @@ export async function signOut() {
   await supabase!.auth.signOut({ scope: "local" });
 }
 
+/** What to do with another account's neotes on this device. See switchAccount. */
+export async function chooseAccount(choice: "add" | "remove") {
+  if (!session) return;
+  try {
+    await switchAccount(session.user.id, choice);
+    set({ otherAccount: null });
+  } catch (error) {
+    // Something changed meanwhile. The sync below looks again and asks again.
+    console.error(error);
+  }
+  await syncNow();
+}
+
 export function setSyncEnabled(enabled: boolean) {
   localStorage.setItem(ENABLED_KEY, enabled ? "on" : "off");
-  set({ enabled, status: "idle" });
+  set({ enabled, status: "idle", otherAccount: null });
   if (enabled) syncSoon(0);
 }

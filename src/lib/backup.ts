@@ -1,6 +1,7 @@
 import { appendCapture } from "./capture";
 import { linesOf } from "./captureTo";
 import { db, QUICK_ID, type Note, type Vault } from "./db";
+import { repaired } from "./readable";
 import { same } from "./same";
 
 /**
@@ -35,7 +36,7 @@ export function backupName(at: Date) {
 }
 
 /** Throws with a message for the person when the file is not a Neotes backup. */
-export function readBackup(text: string): Backup {
+export function readBackup(text: string): Backup & { skipped: number } {
   let data: Partial<Backup>;
   try {
     data = JSON.parse(text);
@@ -46,14 +47,13 @@ export function readBackup(text: string): Backup {
     throw new Error("This file is not a Neotes backup.");
   if (data.format !== 1)
     throw new Error("This backup is from a newer Neotes. Update Neotes first.");
-  const notes = data.notes.filter(
-    (note) =>
-      note &&
-      typeof note.id === "string" &&
-      typeof note.type === "string" &&
-      typeof note.createdAt === "number",
-  );
-  return { ...(data as Backup), notes };
+  // Neotes this version cannot show are left out and counted, so the person can be told.
+  const notes = data.notes.flatMap((note) => repaired(note) ?? []);
+  return {
+    ...(data as Backup),
+    notes,
+    skipped: data.notes.length - notes.length,
+  };
 }
 
 const sameNeote = (a: Note, b: Note) =>

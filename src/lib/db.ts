@@ -119,6 +119,9 @@ export async function createNote(
 ): Promise<string> {
   const now = Date.now();
   const id = start.id ?? crypto.randomUUID();
+  // These were filled in before they were made (a name, a PIN, accounts), so they are kept even
+  // when nothing is changed afterwards. See isUntouched.
+  const filledIn = type === "password" || type === "schedule";
   await db.notes.add({
     id,
     type,
@@ -129,7 +132,7 @@ export async function createNote(
     tags: [],
     ...(start.deviceOnly && { deviceOnly: true }),
     createdAt: now,
-    updatedAt: now,
+    updatedAt: filledIn ? now + 1 : now,
     deletedAt: null,
   });
   return id;

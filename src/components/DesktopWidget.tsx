@@ -3,7 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, Plus } from "lucide-react";
-import { db, isLive } from "../lib/db";
+import { isLive } from "../lib/db";
+import { readableNotes } from "../lib/readable";
 import { addDays, dayKey, parseDay, timeText } from "../lib/dates";
 import {
   byTime,
@@ -50,7 +51,7 @@ type Row =
 /** Today's to-dos and classes, the word of the day, or the classes: never anything from Passwords. */
 export function DesktopWidget() {
   const now = useNow();
-  const notes = useLiveQuery(() => db.notes.toArray(), []);
+  const notes = useLiveQuery(readableNotes, []);
   const [tab, setTab] = useState<Tab>(
     () => (localStorage.getItem(TAB_KEY) as Tab | null) ?? "today",
   );

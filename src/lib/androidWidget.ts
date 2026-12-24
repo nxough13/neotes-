@@ -3,6 +3,7 @@ import { liveQuery } from "dexie";
 import { lessonColors, wordOfTheDay } from "../components/DesktopWidget";
 import { addDays, dayKey, parseDay, timeText } from "./dates";
 import { db, isLive, type Note } from "./db";
+import { readableNotes } from "./readable";
 import { byTime, editTask, findTasks, taskKey } from "./planner";
 import { classesOn, nextClass, shortName } from "./schedule";
 import { wordsIn } from "./words";
@@ -193,7 +194,7 @@ export async function takeWidgetActions(): Promise<boolean> {
   ) as Action[];
   let wantsNew = false;
   if (actions.length === 0) return false;
-  const notes = await db.notes.toArray();
+  const notes = await readableNotes();
   for (const action of actions) {
     if (action.type === "new") wantsNew = true;
     if (action.type !== "tick") continue;
@@ -217,7 +218,7 @@ export function startAndroidWidget() {
   let last = "";
   const save = async () => {
     const json = JSON.stringify(
-      widgetSnapshot(await db.notes.toArray(), new Date()),
+      widgetSnapshot(await readableNotes(), new Date()),
     );
     if (json === last) return;
     last = json;

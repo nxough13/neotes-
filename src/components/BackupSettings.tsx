@@ -32,7 +32,7 @@ export function BackupSettings() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<{
-    backup: Backup;
+    backup: Backup & { skipped: number };
     plan: RestorePlan;
   } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -95,10 +95,17 @@ export function BackupSettings() {
     try {
       await restore(found.plan);
       const { missing, differ, quickLines } = found.plan;
+      const { skipped } = found.backup;
+      const left = skipped
+        ? ` ${plural(skipped, "damaged neote")} could not be restored.`
+        : "";
       setMessage(
-        missing.length + differ.length + quickLines.length === 0
-          ? "Nothing was missing."
-          : `Restored. ${plural(missing.length, "neote")} came back${differ.length ? `, and ${plural(differ.length, "older version")} ${differ.length === 1 ? "was" : "were"} added with "(from backup)" in the name` : ""}${quickLines.length ? `, and ${plural(quickLines.length, "line")} went back into Quick capture` : ""}.`,
+        (missing.length + differ.length + quickLines.length === 0
+          ? skipped
+            ? "Nothing was restored."
+            : "Nothing was missing."
+          : `Restored. ${plural(missing.length, "neote")} came back${differ.length ? `, and ${plural(differ.length, "older version")} ${differ.length === 1 ? "was" : "were"} added with "(from backup)" in the name` : ""}${quickLines.length ? `, and ${plural(quickLines.length, "line")} went back into Quick capture` : ""}.`) +
+          left,
       );
       setFound(null);
     } catch (error) {
@@ -154,6 +161,14 @@ export function BackupSettings() {
             Backup from {when(found.backup.savedAt)}, with{" "}
             {plural(found.backup.notes.length, "neote")}
           </p>
+          {found.backup.skipped > 0 && (
+            <p className="mt-1">
+              {plural(found.backup.skipped, "neote")} in this file cannot be
+              restored, because{" "}
+              {found.backup.skipped === 1 ? "it is" : "they are"} damaged or
+              from a newer Neotes. Keep the file.
+            </p>
+          )}
           <ul className="my-2 list-disc pl-5">
             <li>
               {plural(plan.missing.length, "neote")} not on this device will

@@ -1,5 +1,12 @@
 import { hasUnsaved, saveNow } from "./autosave";
-import { db, isUntouched, keepVersion, syncableId, type Note } from "./db";
+import {
+  db,
+  isUntouched,
+  keepVersion,
+  syncableId,
+  type Note,
+  type SyncedNote,
+} from "./db";
 import { findTags } from "./noteText";
 import { same } from "./same";
 
@@ -17,7 +24,29 @@ export type Remote = {
   ): Promise<{ saved: boolean; rev: number; data: Note | null }>;
 };
 
-/** Brings this device and the online copy in line. Throws when the connection fails. */
+/** The neotes on this device belong to another account, and nobody chose yet what to do with them. */
+export class OtherAccount extends Error {
+  constructor(
+    /** Neotes here that would be added to the account that is signed in now. */
+    readonly count: number,
+    /** How many of those have changes the other account does not have. */
+    readonly unsaved: number,
+  ) {
+    super("The neotes on this device belong to another account");
+  }
+}
+
+/** Has something the online copy, as this device last saw it, does not have. */
+const isUnsent = (note: Note, known: SyncedNote | undefined) =>
+  known ? known.base?.updatedAt !== note.updatedAt : !isUntouched(note);
+
+/** Neotes that go online at all. */
+const goesOnline = (note: Note) => !note.deviceOnly && syncableId(note.id);
+
+/**
+ * Brings this device and the online copy in line. Throws when the connection fails, and throws
+ * OtherAccount, before anything is sent, when the neotes here came from another account.
+ */
 export async function sync(remote: Remote, userId: string) {
   await saveNow();
   await matchAccount(userId);
@@ -25,14 +54,59 @@ export async function sync(remote: Remote, userId: string) {
   await push(remote);
 }
 
-/** What was synced with another account says nothing about this one. */
+const startAccount = async (userId: string) => {
+  // What was synced with another account says nothing about this one.
+  await db.synced.clear();
+  await db.syncState.put({ key: "state", userId, cursor: 0 });
+};
+
+/** The neotes here that could go online, and the ids of those with changes not sent yet. */
+async function localNotes() {
+  const known = new Map(
+    (await db.synced.toArray()).map((entry) => [entry.id, entry]),
+  );
+  const notes = (await db.notes.toArray()).filter(
+    (note) => goesOnline(note) && (known.has(note.id) || !isUntouched(note)),
+  );
+  return {
+    ids: notes.map((note) => note.id),
+    unsaved: notes.filter((note) => isUnsent(note, known.get(note.id))).length,
+  };
+}
+
+/** Neotes made before anyone signed in go to the first account. Another account's never do by themselves. */
 async function matchAccount(userId: string) {
-  await db.transaction("rw", db.synced, db.syncState, async () => {
+  await db.transaction("rw", db.notes, db.synced, db.syncState, async () => {
     const state = await db.syncState.get("state");
     if (state?.userId === userId) return;
-    await db.synced.clear();
-    await db.syncState.put({ key: "state", userId, cursor: 0 });
+    if (state) {
+      const { ids, unsaved } = await localNotes();
+      if (ids.length) throw new OtherAccount(ids.length, unsaved);
+    }
+    await startAccount(userId);
   });
+}
+
+/**
+ * The answer to OtherAccount. "add" sends the neotes here to this account too. "remove" takes them
+ * off this device; they stay in the other account, so it refuses while that one lacks something.
+ */
+export async function switchAccount(userId: string, choice: "add" | "remove") {
+  await saveNow();
+  await db.transaction(
+    "rw",
+    [db.notes, db.noteVersions, db.opened, db.synced, db.syncState],
+    async () => {
+      if (choice === "remove") {
+        const { ids, unsaved } = await localNotes();
+        if (unsaved) throw new OtherAccount(ids.length, unsaved);
+        await db.notes.bulkDelete(ids);
+        await db.noteVersions.where("noteId").anyOf(ids).delete();
+        await db.opened.bulkDelete(ids);
+      }
+      await startAccount(userId);
+    },
+  );
 }
 
 async function pull(remote: Remote) {
@@ -67,11 +141,8 @@ async function push(remote: Remote) {
     }
   };
   for (const note of notes) {
-    if (note.deviceOnly || !syncableId(note.id)) continue;
-    const entry = known.get(note.id);
-    if (entry ? entry.base?.updatedAt !== note.updatedAt : !isUntouched(note)) {
+    if (goesOnline(note) && isUnsent(note, known.get(note.id)))
       await trySend(note.id);
-    }
   }
 
   const here = new Set(notes.map((note) => note.id));
@@ -246,7 +317,11 @@ export function merge(base: Note | null, local: Note, remote: Note) {
   if (!local.deletedAt !== !remote.deletedAt && changedText(writtenElsewhere)) {
     merged.deletedAt = null;
   }
-  merged.tags = findTags(merged.title, merged.content);
+  try {
+    merged.tags = findTags(merged.title, merged.content);
+  } catch {
+    // A damaged page keeps the tags it had, so it does not hold up every other neote.
+  }
 
   const nothingToSend = mergedFields.every((field) =>
     same(merged[field], remote[field]),

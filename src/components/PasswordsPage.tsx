@@ -160,8 +160,10 @@ function Locked() {
           <div className="rounded-button border-2 border-ink p-3 text-sm">
             <p>
               Your PIN cannot be looked up or reset. You can only start over,
-              which <b>erases every password saved in Neotes</b>. This cannot be
-              undone.
+              which{" "}
+              <b>erases every password marked "This device only"</b>, in all
+              your Passwords neotes on this device. This cannot be undone.
+              Synced Passwords neotes have their own PIN and are not erased.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -176,7 +178,7 @@ function Locked() {
                 onClick={() => void eraseVault()}
                 className={`${bigButton} bg-accent text-on-type`}
               >
-                Erase all passwords
+                Erase these passwords
               </button>
             </div>
           </div>

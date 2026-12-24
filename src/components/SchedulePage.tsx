@@ -4,6 +4,7 @@ import { Plus, Settings2 } from "lucide-react";
 import { saveNow } from "../lib/autosave";
 import { dayKey, dayText } from "../lib/dates";
 import { db, updateNote } from "../lib/db";
+import { readableNotes } from "../lib/readable";
 import {
   changeDay,
   newLesson,
@@ -64,7 +65,7 @@ export function SchedulePage(props: PageProps) {
   const schedule = scheduleIn(note.content);
   const words = wordsFor(schedule);
   const now = useNow();
-  const notes = useLiveQuery(() => db.notes.toArray(), []) ?? [];
+  const notes = useLiveQuery(readableNotes, []) ?? [];
   const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === "day" ? "day" : "week"));
   const [day, setDay] = useState(() => dayKey(new Date()));
   const [open, setOpen] = useState<Open>(null);

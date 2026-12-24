@@ -429,3 +429,39 @@ test("links can be found, tagged and exported", async () => {
   await addNote("website", content);
   expect(searchNotes(await allNotes(), "#coding later")).toHaveLength(1);
 });
+
+test("starting over leaves synced passwords alone, with their own PIN", async () => {
+  await createPin("first-pin");
+  const old = await seal([newAccount("Google")]);
+  const synced = await makeSynced([newAccount("Netflix")], "laptop42pin");
+  const id = await createNote("password", { content: synced });
+  for (const [key, content] of [
+    ["before", old],
+    ["after", synced],
+  ] as const)
+    await db.noteVersions.add({
+      id: key,
+      noteId: id,
+      type: "password",
+      title: "",
+      content,
+      savedAt: 1,
+    });
+  const before = await db.notes.get(id);
+  await eraseVault();
+  expect(await db.notes.get(id)).toEqual(before);
+  // Only the copy the lost PIN opened is gone.
+  expect((await versionsOf(id)).map((version) => version.id)).toEqual([
+    "after",
+  ]);
+  expect(await unlockSynced(synced, "laptop42pin")).toBe(true);
+  expect(await unseal(synced)).toMatchObject([{ name: "Netflix" }]);
+});
+
+test("a neote filled in before it was made is kept, and an empty one is not", async () => {
+  const { discardIfUntouched } = await import("./db");
+  const kept = [await createNote("schedule"), await createNote("password")];
+  const empty = await createNote("note");
+  for (const id of [...kept, empty]) await discardIfUntouched(id);
+  expect((await allNotes()).map((note) => note.id).sort()).toEqual(kept.sort());
+});

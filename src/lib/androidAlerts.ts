@@ -9,6 +9,7 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { useSyncExternalStore } from "react";
 import { db } from "./db";
+import { readableNotes } from "./readable";
 import { upcomingAlerts } from "./push";
 
 /**
@@ -45,7 +46,7 @@ async function plan() {
     last = "";
     return;
   }
-  const alerts = upcomingAlerts(await db.notes.toArray(), new Date()).slice(
+  const alerts = upcomingAlerts(await readableNotes(), new Date()).slice(
     0,
     MOST,
   );

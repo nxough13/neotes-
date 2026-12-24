@@ -98,6 +98,8 @@ function savedSort(): Sort {
 
 type Props = {
   notes: Note[];
+  /** How many more there are that cannot be shown. */
+  hidden: number;
   tasks: Task[];
   now: Date;
   activeId: string | null;
@@ -116,6 +118,7 @@ type Drag = { note: Note; x: number; y: number; over: boolean };
 /** Remembered, so opening a sheet does not draw and measure every tile again. */
 export const Home = memo(function Home({
   notes,
+  hidden,
   tasks,
   now,
   activeId,
@@ -309,6 +312,14 @@ export const Home = memo(function Home({
             </li>
           ))}
         </ul>
+        {hidden > 0 && filter.name === "All" && (
+          <p role="status" className="mt-4 text-sm">
+            {hidden === 1
+              ? "1 neote can't be shown. It is damaged or was made by a newer Neotes."
+              : `${hidden} neotes can't be shown. They are damaged or were made by a newer Neotes.`}{" "}
+            Nothing was deleted. Try updating Neotes.
+          </p>
+        )}
       </motion.div>
 
       <button

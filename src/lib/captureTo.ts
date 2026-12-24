@@ -11,6 +11,7 @@ import {
   type Note,
 } from "./db";
 import { inlineText } from "./noteText";
+import { readableNotes } from "./readable";
 
 /** Where a capture can be added: a new Note, or a neote of these kinds. */
 export const capturable = (note: Note) =>
@@ -127,7 +128,7 @@ export async function gatherCaptures() {
   if (gathering) return;
   gathering = true;
   try {
-    const strays = (await db.notes.toArray())
+    const strays = (await readableNotes())
       .filter(strayCapture)
       .sort((a, b) => a.createdAt - b.createdAt);
     if (strays.length === 0) return;

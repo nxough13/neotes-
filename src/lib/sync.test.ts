@@ -2,7 +2,13 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { beforeEach, expect, test } from "vitest";
 import { createNote, db, updateNote, type Note } from "./db";
-import { sync, type Remote, type Row } from "./sync";
+import {
+  OtherAccount,
+  switchAccount,
+  sync,
+  type Remote,
+  type Row,
+} from "./sync";
 
 const text = (value: string) => ({
   type: "doc",
@@ -183,11 +189,62 @@ test("writing in a note brings it back from the other device's Trash", async () 
   ]);
 });
 
-test("another account gets the notes on this device, not the other account's revs", async () => {
+test("another account never gets the notes on this device by itself", async () => {
+  const { laptop } = await sharedNote();
+  const first = server;
+  server = new Server();
+  const other = () => sync(server, "someone else");
+  await on(laptop, async () => {
+    await expect(other()).rejects.toMatchObject({ count: 1, unsaved: 0 });
+    await expect(other()).rejects.toThrow(OtherAccount);
+  });
+  expect(server.rows.size).toBe(0);
+  expect(notesOn(laptop)).toHaveLength(1);
+  // Going back to the first account asks nothing and loses nothing.
+  server = first;
+  await on(laptop, syncNow);
+  expect(notesOn(laptop)).toMatchObject([{ title: "Plan" }]);
+});
+
+test("another account gets the notes on this device when the person adds them", async () => {
   const { laptop } = await sharedNote();
   server = new Server();
-  await on(laptop, () => sync(server, "someone else"));
+  await on(laptop, async () => {
+    await switchAccount("someone else", "add");
+    await sync(server, "someone else");
+  });
   expect(server.rows.size).toBe(1);
+  expect(notesOn(laptop)).toHaveLength(1);
+});
+
+test("removing the last account's notes keeps them online and out of the new account", async () => {
+  const { laptop, id } = await sharedNote();
+  const first = server;
+  const secret = await on(laptop, () =>
+    createNote("password", { title: "Mine", deviceOnly: true }),
+  );
+  server = new Server();
+  await on(laptop, async () => {
+    await switchAccount("someone else", "remove");
+    await sync(server, "someone else");
+  });
+  expect(server.rows.size).toBe(0);
+  expect(notesOn(laptop).map((note) => note.id)).toEqual([secret]);
+  expect(first.rows.get(id)?.data).toMatchObject({ title: "Plan" });
+});
+
+test("notes the last account does not have yet are never removed", async () => {
+  const { laptop, id } = await sharedNote();
+  server = new Server();
+  await on(laptop, async () => {
+    await updateNote(id, { title: "Plan B" });
+    await expect(switchAccount("someone else", "remove")).rejects.toMatchObject(
+      { count: 1, unsaved: 1 },
+    );
+    await expect(sync(server, "someone else")).rejects.toThrow(OtherAccount);
+  });
+  expect(notesOn(laptop)).toMatchObject([{ title: "Plan B" }]);
+  expect(server.rows.size).toBe(0);
 });
 
 test("Quick capture lines from both devices end up on both", async () => {
