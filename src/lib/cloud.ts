@@ -7,8 +7,11 @@ import { SUPABASE_KEY, SUPABASE_URL } from "./cloudConfig";
 import { db, type Note } from "./db";
 import { sendAlerts } from "./push";
 import {
+  deviceOnlyCount,
   OtherAccount,
+  removeLocalCopy,
   switchAccount,
+  unsentCount,
   sync,
   type Remote,
   type Row,
@@ -304,4 +307,30 @@ export function setSyncEnabled(enabled: boolean) {
   localStorage.setItem(ENABLED_KEY, enabled ? "on" : "off");
   set({ enabled, status: "idle", otherAccount: null });
   if (enabled) syncSoon(0);
+}
+
+/** What the sign-out question needs to know: changes not online yet, and phone-only passwords. */
+export async function signOutCheck() {
+  // A sync that is running finishes first; then one more sends anything left.
+  for (let wait = 0; running && wait < 50; wait++)
+    await new Promise((done) => setTimeout(done, 200));
+  if (session && state.enabled && !state.otherAccount) await syncNow();
+  return { unsent: await unsentCount(), deviceOnly: await deviceOnlyCount() };
+}
+
+/**
+ * Signs out and takes the neotes off this device. They stay online, so signing in again brings
+ * them back. Returns how many are not online yet when it refuses, else 0.
+ */
+export async function signOutAndRemove(alsoDeviceOnly: boolean) {
+  const { unsent } = await signOutCheck();
+  if (unsent) return unsent;
+  try {
+    await removeLocalCopy(alsoDeviceOnly);
+  } catch (error) {
+    if (error instanceof OtherAccount) return error.unsaved;
+    throw error;
+  }
+  await signOut();
+  return 0;
 }

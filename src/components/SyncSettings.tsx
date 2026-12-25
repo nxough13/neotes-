@@ -4,17 +4,18 @@ import {
   sendSignInEmail,
   setPendingEmail,
   setSyncEnabled,
-  signOut,
   useCloud,
   type Cloud,
 } from "../lib/cloud";
+import { SignOutChoice } from "./SignOutChoice";
 
 export const syncStatusText: Record<Cloud["status"], string> = {
   idle: "Waiting to sync",
   syncing: "Syncing",
   synced: "Everything is synced",
   offline: "Offline. Your neotes are saved here and will sync later.",
-  error: "Could not sync. Your neotes are saved here, and Neotes will try again.",
+  error:
+    "Could not sync. Your neotes are saved here, and Neotes will try again.",
 };
 
 const button = "h-10 rounded-button border-2 border-ink px-3 font-bold";
@@ -23,6 +24,7 @@ export function SyncSettings() {
   const cloud = useCloud();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   if (!cloud.available) return null;
 
@@ -55,16 +57,26 @@ export function SyncSettings() {
             <span>
               Sync this device
               <span role="status" className="block text-sm font-normal">
-                {cloud.enabled ? syncStatusText[cloud.status] : "Off. Neotes stay only on this device."}
+                {cloud.enabled
+                  ? syncStatusText[cloud.status]
+                  : "Off. Neotes stay only on this device."}
               </span>
             </span>
           </label>
-          <button type="button" onClick={() => void signOut()} className={`${button} self-start bg-surface`}>
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className={`${button} self-start bg-surface`}
+          >
             Sign out
           </button>
+          {asking && <SignOutChoice onClose={() => setAsking(false)} />}
         </div>
       ) : (
-        <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2">
+        <form
+          onSubmit={(event) => void submit(event)}
+          className="flex flex-col gap-2"
+        >
           <p className="text-sm wrap-anywhere">
             {pendingEmail
               ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`

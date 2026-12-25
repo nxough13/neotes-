@@ -381,3 +381,41 @@ test("a restore keeps both versions when a neote changed since the backup", asyn
     text("newer"),
   );
 });
+
+test("signing out with Remove takes synced neotes off, keeps phone-only passwords unless asked", async () => {
+  const { removeLocalCopy, unsentCount, deviceOnlyCount } =
+    await import("./sync");
+  await db.delete();
+  await db.open();
+  const server = new Server();
+  const kept = await createNote("note");
+  await updateNote(kept, { content: text("online") });
+  const secret = await createNote("password", { deviceOnly: true });
+  await sync(server, "user-1");
+  expect(await unsentCount()).toBe(0);
+  expect(await deviceOnlyCount()).toBe(1);
+
+  // A change not online yet stops it.
+  await updateNote(kept, { content: text("changed offline") });
+  expect(await unsentCount()).toBe(1);
+  await expect(removeLocalCopy(false)).rejects.toBeInstanceOf(OtherAccount);
+  expect(await db.notes.get(kept)).toBeTruthy();
+
+  await sync(server, "user-1");
+  await removeLocalCopy(false);
+  expect(await db.notes.get(kept)).toBeUndefined();
+  expect(await db.notes.get(secret)).toBeTruthy();
+  expect(await db.syncState.get("state")).toBeUndefined();
+
+  // Another account signs in next: no "another account" question, and the password stays local.
+  await sync(new Server(), "user-2");
+  expect(await db.notes.get(secret)).toBeTruthy();
+
+  // The first account comes back: its neote returns.
+  await removeLocalCopy(false);
+  await sync(server, "user-1");
+  expect((await db.notes.get(kept))?.content).toEqual(text("changed offline"));
+
+  await removeLocalCopy(true);
+  expect(await db.notes.get(secret)).toBeUndefined();
+});

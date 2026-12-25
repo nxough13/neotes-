@@ -231,3 +231,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Sync gives up on a connection that hangs after 30 seconds, shows Offline and tries again.
 - The daily limit of 10 AI uses is counted before the AI is asked, so many requests at once cannot pass it. Uses that got no answer are given back.
 - Clicking an empty checklist line straight from the title always gives a cursor.
+
+## 1.19.0 (2026-12-25)
+
+- Sign out asks what happens to the neotes on this device. Remove sends any last changes online first (and refuses, saying so, if some cannot be sent), then takes every neote with an online copy off the device and forgets the account, so whoever signs in next starts clean; signing in again brings them back. Passwords saved only on this device stay, locked with the PIN, unless the unchecked "Also delete" box is ticked. Keep leaves everything here, not syncing, as before; a different account signing in later still gets the "Neotes from another account" question.

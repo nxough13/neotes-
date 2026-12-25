@@ -109,6 +109,38 @@ export async function switchAccount(userId: string, choice: "add" | "remove") {
   );
 }
 
+/** Neotes here whose latest changes are not online yet. */
+export const unsentCount = async () => (await localNotes()).unsaved;
+
+/** Passwords kept only on this device: they never go online, so nothing else has a copy. */
+export const deviceOnlyCount = () =>
+  db.notes.filter((note) => Boolean(note.deviceOnly)).count();
+
+/**
+ * Signing out with "Remove": takes every neote that has an online copy off this device, and
+ * forgets which account was here, so whoever signs in next starts clean. Passwords kept only on
+ * this device stay unless `alsoDeviceOnly`. Refuses while something is not online yet.
+ */
+export async function removeLocalCopy(alsoDeviceOnly: boolean) {
+  await saveNow();
+  await db.transaction(
+    "rw",
+    [db.notes, db.noteVersions, db.opened, db.synced, db.syncState],
+    async () => {
+      const { ids, unsaved } = await localNotes();
+      if (unsaved) throw new OtherAccount(ids.length, unsaved);
+      const gone = (await db.notes.toArray())
+        .filter((note) => (note.deviceOnly ? alsoDeviceOnly : goesOnline(note)))
+        .map((note) => note.id);
+      await db.notes.bulkDelete(gone);
+      await db.noteVersions.where("noteId").anyOf(gone).delete();
+      await db.opened.bulkDelete(gone);
+      await db.synced.clear();
+      await db.syncState.clear();
+    },
+  );
+}
+
 async function pull(remote: Remote) {
   let { cursor } = (await db.syncState.get("state"))!;
   for (;;) {
