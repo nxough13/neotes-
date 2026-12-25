@@ -20,6 +20,7 @@ import {
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { AccountChoice } from "./components/AccountChoice";
 import { PageCrash } from "./components/CrashScreen";
+import { EmptyPage } from "./components/EmptyPage";
 import { Home } from "./components/Home";
 import { IconButton } from "./components/IconButton";
 import { ModeHint } from "./components/ModeHint";
@@ -518,11 +519,9 @@ function Neotes({ notes, hidden }: NeotesProps) {
               panel.expanded && (
                 <section
                   aria-label="Open neote"
-                  className="ruled-paper min-w-0 flex-1 pt-8 pr-6 pl-14"
+                  className="min-w-0 flex-1"
                 >
-                  <p className="leading-8">
-                    Open a neote, or press + to write one.
-                  </p>
+                  <EmptyPage onOpen={openNote} />
                 </section>
               )
             )}

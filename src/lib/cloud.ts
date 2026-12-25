@@ -14,6 +14,7 @@ import {
   type Row,
 } from "./sync";
 import { readableNotes } from "./readable";
+import { fetchInTime, isTooSlow } from "./fetchInTime";
 import { android, desktop } from "./platform";
 
 const ENABLED_KEY = "neotes-sync";
@@ -22,6 +23,8 @@ const LAST_KEY = "neotes-last-synced";
 const PAUSE_MS = 2000;
 const CHECK_EVERY_MS = 5 * 60_000;
 const PAGE = 200;
+/** After a connection that hung. */
+const RETRY_MS = 10_000;
 
 export type Cloud = {
   /** False until a Supabase project is filled in, in cloudConfig.ts. */
@@ -67,7 +70,10 @@ export function useCloud() {
 }
 
 const supabase = state.available
-  ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce" } })
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { flowType: "pkce" },
+      global: { fetch: fetchInTime },
+    })
   : null;
 
 let session: Session | null = null;
@@ -93,7 +99,9 @@ const remote: Remote = {
 };
 
 const isOffline = (error: unknown) =>
-  !navigator.onLine || String(error).includes("Failed to fetch");
+  !navigator.onLine ||
+  isTooSlow(error) ||
+  String(error).includes("Failed to fetch");
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running = false;
@@ -131,6 +139,8 @@ export async function syncNow() {
       .then((notes) => sendAlerts(notes, user.id, access_token))
       .catch((error) => console.error("Could not send alerts", error));
   } catch (error) {
+    // The internet may be fine again already, and nothing else would say so.
+    if (isTooSlow(error)) syncSoon(RETRY_MS);
     if (error instanceof OtherAccount) {
       const { count, unsaved } = error;
       set({ status: "idle", otherAccount: session && { count, unsaved } });

@@ -19,6 +19,7 @@ import {
   ownCloudflare,
   sharedCloudflare,
   type AiRun,
+  type Job,
 } from "./ai";
 
 type D1Result<T> = { results: T[] };
@@ -216,38 +217,72 @@ export async function useAi(
 
   if (!person) return problem(401, "sign-in", "Sign in first");
   const day = aiDay(Date.now());
-  const left = Math.max(0, AI_PER_DAY - (await usesToday(env, person, day)));
-  if (input.task === "left")
+  if (input.task === "left") {
+    const left = Math.max(0, AI_PER_DAY - (await usesToday(env, person, day)));
     return Response.json({ left, backup: Boolean(env.GEMINI_KEY) });
-  if (left === 0) return problem(429, "limit", "No AI uses left today");
+  }
+  // Counted before the AI is asked, so many requests at once cannot all slip under the limit.
+  const used = await countUse(env, person, day);
+  if (used === null) return problem(429, "limit", "No AI uses left today");
+  try {
+    const response = await askShared(env, job!, input.gemini === true);
+    if (response instanceof Response) {
+      await giveBack(env, person, day);
+      return response;
+    }
+    return Response.json({
+      ...response.answer,
+      left: AI_PER_DAY - used,
+      by: response.by,
+    });
+  } catch (error) {
+    await giveBack(env, person, day);
+    throw error;
+  }
+}
 
+/** Takes one of today's uses, in one step. Null when there are none left. */
+const countUse = async (env: Env, person: string, day: string) =>
+  (
+    await env.DB.prepare(
+      "INSERT INTO ai_uses (user_id, day, count) VALUES (?1, ?2, 1) " +
+        "ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1 WHERE count < ?3 " +
+        "RETURNING count",
+    )
+      .bind(person, day, AI_PER_DAY)
+      .all<{ count: number }>()
+  ).results[0]?.count ?? null;
+
+/** For when no answer came: errors, and the shared allowance running out, are not counted. */
+const giveBack = (env: Env, person: string, day: string) =>
+  env.DB.prepare(
+    "UPDATE ai_uses SET count = count - 1 WHERE user_id = ?1 AND day = ?2 AND count > 0",
+  )
+    .bind(person, day)
+    .run();
+
+/** The shared AI, then the owner's Gemini if the person agreed. A Response is a problem to tell. */
+async function askShared(env: Env, job: Job, mayUseGemini: boolean) {
   let answer: Awaited<ReturnType<typeof runJob>>;
   let by = "cloudflare";
   try {
-    answer = await runJob(sharedCloudflare(env.AI.run.bind(env.AI)), job!);
+    answer = await runJob(sharedCloudflare(env.AI.run.bind(env.AI)), job);
   } catch (error) {
-    // Errors, and the shared allowance running out, are not counted.
     console.error(error);
     if (!env.GEMINI_KEY)
       return problem(503, "busy", "The AI is not available right now");
     // Google's free Gemini may use the text, so the person says yes first.
-    if (input.gemini !== true)
+    if (!mayUseGemini)
       return problem(503, "ask-gemini", "The shared AI is used up for today");
     try {
-      answer = await runJob(gemini(env.GEMINI_KEY, GEMINI_MODEL), job!);
+      answer = await runJob(gemini(env.GEMINI_KEY, GEMINI_MODEL), job);
       by = "gemini";
     } catch (error) {
       console.error(error);
       return problem(503, "busy", "The AI is not available right now");
     }
   }
-  await env.DB.prepare(
-    "INSERT INTO ai_uses (user_id, day, count) VALUES (?, ?, 1) " +
-      "ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1",
-  )
-    .bind(person, day)
-    .run();
-  return Response.json({ ...answer, left: left - 1, by });
+  return { answer, by };
 }
 
 /** Sends what is due, once a minute. */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { CaseSensitive, Check, Copy, Sparkles } from "lucide-react";
 import { toText } from "../lib/noteText";
@@ -10,6 +10,7 @@ import { extensionsFor } from "../editor/extensions";
 import { hasUnsaved, saveNow, saveSoon } from "../lib/autosave";
 import { toChecklist, toPlain } from "../lib/convert";
 import { isUntouched, snapshot, updateNote } from "../lib/db";
+import { hasDraft, pageOf, takeDraft } from "../lib/draft";
 import { inlineText } from "../lib/noteText";
 import { same } from "../lib/same";
 import { FindBar } from "./FindBar";
@@ -54,6 +55,17 @@ export function NotePage(props: PageProps) {
     editorProps: { attributes: { "aria-label": "Neote text" } },
     onUpdate: ({ editor }) => saveSoon(note.id, { content: editor.getJSON() }),
   });
+
+  // Typing started on the empty notebook page goes on here, in the same moment that page goes away.
+  useLayoutEffect(() => {
+    const text = takeDraft(note.id);
+    if (text === null) return;
+    editor.commands.setContent(pageOf(text), { emitUpdate: false });
+    // Also when nothing was added since the neote was made, or closing it would throw it away.
+    saveSoon(note.id, { content: editor.getJSON() });
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    editor.view.focus();
+  }, [editor, note.id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -293,7 +305,7 @@ export function NotePage(props: PageProps) {
         <TitleInput
           ref={titleInput}
           note={note}
-          autoFocus={isUntouched(note)}
+          autoFocus={isUntouched(note) && !hasDraft(note.id)}
           onNext={startWriting}
         />
         <EditorContent

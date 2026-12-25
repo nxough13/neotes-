@@ -1,19 +1,16 @@
+import { readFileSync } from "node:fs";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, expect, test, vi } from "vitest";
 import { useAi, type Env } from "./index";
 
-/** Enough of D1 for the use counter. */
+/** The real tables, in the same kind of database as D1. */
 function fakeEnv(aiWorks: boolean, geminiKey?: string) {
-  const counts = new Map<string, number>();
-  const statement = (query: string, values: unknown[] = []) => ({
-    bind: (...next: unknown[]) => statement(query, next),
-    all: async () => {
-      const count = counts.get(values.join("|"));
-      return { results: count === undefined ? [] : [{ count }] };
-    },
-    run: async () => {
-      const key = values.join("|");
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    },
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(readFileSync("worker/schema.sql", "utf8"));
+  const statement = (query: string, values: SQLInputValue[] = []) => ({
+    bind: (...next: SQLInputValue[]) => statement(query, next),
+    all: async () => ({ results: sql.prepare(query).all(...values) }),
+    run: async () => sql.prepare(query).run(...values),
   });
   return {
     DB: { prepare: (query: string) => statement(query), batch: async () => {} },
@@ -44,6 +41,27 @@ test("the shared AI counts one use", async () => {
     left: 9,
     by: "cloudflare",
   });
+});
+
+test("many uses at the same moment cannot pass the daily limit", async () => {
+  const env = fakeEnv(true);
+  const ask = vi.spyOn(env.AI, "run");
+  const answers = await Promise.all(
+    Array.from({ length: 30 }, () =>
+      useAi(env, "me", { task: "grammar", lines: ["i has a cat"] }),
+    ),
+  );
+  expect(answers.filter((one) => one.status === 200)).toHaveLength(10);
+  expect(
+    answers.filter((one) => one.headers.get("X-Neotes-Problem") === "limit"),
+  ).toHaveLength(20);
+  expect(ask).toHaveBeenCalledTimes(10);
+  expect(await (await useAi(env, "me", { task: "left" })).json()).toMatchObject(
+    { left: 0 },
+  );
+  // Someone else still has all of theirs.
+  const other = await useAi(env, "you", { task: "grammar", lines: ["x"] });
+  expect(await other.json()).toMatchObject({ left: 9 });
 });
 
 test("when the shared AI runs out, Gemini is asked about first, then used", async () => {

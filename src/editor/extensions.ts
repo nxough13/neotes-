@@ -8,6 +8,7 @@ import { sectionHints } from "../lib/templates";
 import { AddedTo } from "./captureLines";
 import { ChecklistItem, DoneLast } from "./checklist";
 import { Find, Tags } from "./find";
+import { KeepCursor } from "./keepCursor";
 import { Reviewer } from "./reviewer";
 import { SectionTab } from "./sectionTab";
 import { FlashcardSuggestions, StudyMeaning, StudyTerm } from "./studyMarks";
@@ -47,6 +48,7 @@ export function extensionsFor(
         return untouched && pos === 0 ? (emptyHints[type] ?? "Start writing") : "";
       },
     }),
+    KeepCursor,
     Find,
     Tags,
     SectionTab.configure({ onBeforeFirst: focusTitle }),
