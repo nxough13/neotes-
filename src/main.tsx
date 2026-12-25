@@ -8,6 +8,7 @@ import App from "./App";
 import { CrashScreen } from "./components/CrashScreen";
 import { QuickCapture } from "./components/QuickCapture";
 import { DesktopWidget } from "./components/DesktopWidget";
+import { AdminPage } from "./components/AdminPage";
 import { rescueUnsaved, saveOnLeave } from "./lib/autosave";
 import { startAutoBackup } from "./lib/autoBackup";
 import { startCloud } from "./lib/cloud";
@@ -22,6 +23,9 @@ import { startAndroidWidget } from "./lib/androidWidget";
 const capture = new URLSearchParams(window.location.search).has("capture");
 /** The notebook page on the desktop is another small window. */
 const widget = new URLSearchParams(window.location.search).has("widget");
+/** The admin dashboard, only in the web app. The server decides who may use it. */
+const adminPage =
+  !isTauri() && window.location.pathname.replace(/\/$/, "") === "/admin";
 
 saveOnLeave();
 await rescueUnsaved().catch(console.error);
@@ -46,7 +50,15 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <MotionConfig reducedMotion="user">
       <CrashScreen>
-        {capture ? <QuickCapture /> : widget ? <DesktopWidget /> : <App />}
+        {capture ? (
+          <QuickCapture />
+        ) : widget ? (
+          <DesktopWidget />
+        ) : adminPage ? (
+          <AdminPage />
+        ) : (
+          <App />
+        )}
       </CrashScreen>
     </MotionConfig>
   </React.StrictMode>,

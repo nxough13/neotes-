@@ -83,6 +83,55 @@ async function personOf(request: Request, env: Env): Promise<string | null> {
   return typeof user.id === "string" ? user.id : null;
 }
 
+/** Asks Supabase, with the person's own sign-in, whether they are in its admins table. */
+async function isAdmin(request: Request, env: Env): Promise<boolean> {
+  const token = request.headers.get("Authorization");
+  if (!token?.startsWith("Bearer ")) return false;
+  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/is_admin`, {
+    method: "POST",
+    headers: {
+      Authorization: token,
+      apikey: env.SUPABASE_KEY,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  return response.ok && (await response.json()) === true;
+}
+
+/** The admin page's part here: AI uses today, and forgetting a removed account. */
+async function admin(
+  request: Request,
+  env: Env,
+  path: string,
+  input: Record<string, unknown>,
+) {
+  if (!(await isAdmin(request, env)))
+    return new Response("Not allowed", { status: 403 });
+  if (path === "/api/admin/ai") {
+    const { results } = await env.DB.prepare(
+      "SELECT user_id, count FROM ai_uses WHERE day = ?",
+    )
+      .bind(aiDay(Date.now()))
+      .all<{ user_id: string; count: number }>();
+    const counts = Object.fromEntries(
+      results.map((row) => [row.user_id, row.count]),
+    );
+    return Response.json({ counts, perDay: AI_PER_DAY });
+  }
+  if (path === "/api/admin/forget") {
+    const person = text(input.user, 100);
+    if (!person) return new Response("Bad request", { status: 400 });
+    await env.DB.batch(
+      ["subscriptions", "alerts", "ai_uses"].map((table) =>
+        env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(person),
+      ),
+    );
+    return new Response(null, { status: 204 });
+  }
+  return new Response("Not found", { status: 404 });
+}
+
 const text = (value: unknown, longest: number) =>
   typeof value === "string" ? value.slice(0, longest) : "";
 
@@ -95,6 +144,9 @@ async function api(request: Request, env: Env, path: string) {
   // With their own key, people need not sign in.
   if (path === "/api/ai" && request.method === "POST")
     return useAi(env, await personOf(request, env), input);
+
+  if (path.startsWith("/api/admin/") && request.method === "POST")
+    return admin(request, env, path, input);
 
   const person = await personOf(request, env);
   if (!person) return new Response("Sign in first", { status: 401 });

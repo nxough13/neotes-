@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
+  amAdmin,
   enterCode,
   sendSignInEmail,
   setPendingEmail,
@@ -8,6 +9,8 @@ import {
   type Cloud,
 } from "../lib/cloud";
 import { SignOutChoice } from "./SignOutChoice";
+import { isTauri } from "@tauri-apps/api/core";
+import { openWebsite } from "../lib/websites";
 
 export const syncStatusText: Record<Cloud["status"], string> = {
   idle: "Waiting to sync",
@@ -25,6 +28,12 @@ export function SyncSettings() {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [name, setName] = useState("");
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (!cloud.email) return setAdmin(false);
+    void amAdmin().then(setAdmin);
+  }, [cloud.email]);
 
   if (!cloud.available) return null;
 
@@ -36,7 +45,7 @@ export function SyncSettings() {
     event.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
-    await (pendingEmail ? enterCode(value) : sendSignInEmail(value));
+    await (pendingEmail ? enterCode(value) : sendSignInEmail(value, name));
     setBusy(false);
     setTyped("");
   };
@@ -46,7 +55,10 @@ export function SyncSettings() {
       <h3 className="mb-1.5 font-medium">Sync</h3>
       {cloud.email ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm wrap-anywhere">Signed in as {cloud.email}</p>
+          <p className="text-sm wrap-anywhere">
+            Signed in as{" "}
+            {cloud.name ? `${cloud.name} (${cloud.email})` : cloud.email}
+          </p>
           <label className="flex items-center gap-3 font-medium">
             <input
               type="checkbox"
@@ -70,6 +82,24 @@ export function SyncSettings() {
           >
             Sign out
           </button>
+          {cloud.problem && (
+            <p role="alert" className="text-sm font-medium">
+              {cloud.problem}
+            </p>
+          )}
+          {admin && (
+            <a
+              href="/admin"
+              onClick={(event) => {
+                if (!isTauri()) return;
+                event.preventDefault();
+                void openWebsite("https://neotes.neotes.workers.dev/admin");
+              }}
+              className="self-start text-sm font-medium underline"
+            >
+              Open the admin dashboard
+            </a>
+          )}
           {asking && <SignOutChoice onClose={() => setAsking(false)} />}
         </div>
       ) : (
@@ -82,6 +112,18 @@ export function SyncSettings() {
               ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`
               : "Sign in to get your neotes on your other devices too. Any email address works."}
           </p>
+          {!pendingEmail && (
+            <input
+              type="text"
+              autoComplete="name"
+              aria-label="Your name (optional)"
+              placeholder="Your name (optional)"
+              maxLength={60}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="h-10 min-w-0 rounded-button border-2 border-ink bg-paper px-3 outline-none"
+            />
+          )}
           <div className="flex gap-2">
             <input
               key={pendingEmail ? "code" : "email"}

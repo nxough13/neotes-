@@ -23,6 +23,11 @@ import { android, desktop } from "./platform";
 const ENABLED_KEY = "neotes-sync";
 const PENDING_KEY = "neotes-signing-in";
 const LAST_KEY = "neotes-last-synced";
+/** The name typed at sign-up, until the sign-in finishes and it is saved to the account. */
+const NAME_KEY = "neotes-signing-in-name";
+const SEEN_KEY = "neotes-seen";
+const SEEN_EVERY_MS = 10 * 60_000;
+const SERVER = isTauri() ? "https://neotes.neotes.workers.dev" : "";
 const PAUSE_MS = 2000;
 const CHECK_EVERY_MS = 5 * 60_000;
 const PAGE = 200;
@@ -41,6 +46,8 @@ export type Cloud = {
   problem: string | null;
   /** When this device last finished a sync, in milliseconds. */
   lastSynced: number | null;
+  /** The name on the account, if one was given. */
+  name: string | null;
   /** Set while the neotes here belong to another account. Nothing syncs until the person chooses. */
   otherAccount: { count: number; unsaved: number } | null;
 };
@@ -53,6 +60,7 @@ let state: Cloud = {
   status: "idle",
   problem: null,
   lastSynced: Number(localStorage.getItem(LAST_KEY)) || null,
+  name: null,
   otherAccount: null,
 };
 const listeners = new Set<() => void>();
@@ -137,6 +145,7 @@ export async function syncNow() {
     localStorage.setItem(LAST_KEY, String(lastSynced));
     set({ status: "synced", problem: null, lastSynced, otherAccount: null });
     // Reminders for phones. A problem here never makes the sync look failed.
+    void markSeen();
     const { user, access_token } = session;
     void readableNotes()
       .then((notes) => sendAlerts(notes, user.id, access_token))
@@ -144,7 +153,13 @@ export async function syncNow() {
   } catch (error) {
     // The internet may be fine again already, and nothing else would say so.
     if (isTooSlow(error)) syncSoon(RETRY_MS);
-    if (error instanceof OtherAccount) {
+    if (
+      String((error as { message?: string })?.message).includes(
+        "Account deactivated",
+      )
+    ) {
+      set({ status: "error", problem: DEACTIVATED });
+    } else if (error instanceof OtherAccount) {
       const { count, unsaved } = error;
       set({ status: "idle", otherAccount: session && { count, unsaved } });
     } else {
@@ -160,13 +175,40 @@ export async function syncNow() {
   }
 }
 
+const DEACTIVATED =
+  "This account was deactivated, so it can't sync. Your neotes are still on this device.";
+
+/** Tells the server this person is still around, for the admin page. Not more than every 10 minutes. */
+async function markSeen() {
+  const last = Number(localStorage.getItem(SEEN_KEY)) || 0;
+  if (Date.now() - last < SEEN_EVERY_MS) return;
+  const { data, error } = await supabase!.rpc("seen");
+  if (error) return; // An older server without the admin part, or offline.
+  if (data === false) set({ status: "error", problem: DEACTIVATED });
+  else localStorage.setItem(SEEN_KEY, String(Date.now()));
+}
+
+/** Saves the name typed at sign-up to the account, once the sign-in is done. */
+async function saveTypedName() {
+  const name = localStorage.getItem(NAME_KEY);
+  if (!name) return;
+  const { error } = await supabase!.auth.updateUser({ data: { name } });
+  if (!error) {
+    localStorage.removeItem(NAME_KEY);
+    set({ name });
+  }
+}
+
 function changeSession(next: Session | null) {
   const changedPerson = next?.user.id !== session?.user.id;
   session = next;
   if (!changedPerson) return;
   if (next) setPendingEmail(null);
+  localStorage.removeItem(SEEN_KEY);
+  const name = next?.user.user_metadata?.name;
   set({
     email: next?.user.email ?? null,
+    name: typeof name === "string" && name.trim() ? name.trim() : null,
     status: "idle",
     problem: null,
     otherAccount: null,
@@ -175,6 +217,7 @@ function changeSession(next: Session | null) {
   setTimeout(async () => {
     await supabase!.removeAllChannels();
     if (!session) return;
+    void saveTypedName();
     supabase!
       .channel("notes")
       .on(
@@ -236,8 +279,11 @@ function explain(error: {
 }
 
 /** Sends an email with a code, or a link while the project still uses Supabase's own emails. */
-export async function sendSignInEmail(email: string) {
+export async function sendSignInEmail(email: string, name = "") {
   set({ problem: null });
+  const typedName = name.trim().slice(0, 60);
+  if (typedName) localStorage.setItem(NAME_KEY, typedName);
+  else localStorage.removeItem(NAME_KEY);
   try {
     // A link opens in the browser, which hands the sign-in over to this address.
     // On Android the 6-digit code is the way in; a link opens the web app.
@@ -333,4 +379,72 @@ export async function signOutAndRemove(alsoDeviceOnly: boolean) {
   }
   await signOut();
   return 0;
+}
+
+/** Changes the name on the account. Empty removes it. */
+export async function setName(name: string) {
+  const value = name.trim().slice(0, 60);
+  const { error } = await supabase!.auth.updateUser({
+    data: { name: value || null },
+  });
+  if (error) throw new Error(explain(error));
+  set({ name: value || null });
+}
+
+export type Person = {
+  id: string;
+  email: string;
+  name: string | null;
+  joined: string;
+  last_active: string | null;
+  deactivated: boolean;
+  admin: boolean;
+};
+
+/** Whether the person signed in may open the admin page. The server decides. */
+export async function amAdmin() {
+  if (!session) return false;
+  const { data, error } = await supabase!.rpc("is_admin");
+  return !error && data === true;
+}
+
+const adminServer = async (path: string, body: object) => {
+  const response = await fetch(`${SERVER}/api/admin/${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${session?.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response;
+};
+
+/** Everyone, with today's AI uses. Only for the admin: the server refuses anyone else. */
+export async function adminPeople() {
+  const { data, error } = await supabase!.rpc("admin_people");
+  if (error) throw new Error(error.message);
+  const ai = await adminServer("ai", {})
+    .then(
+      (response) =>
+        response.json() as Promise<{
+          counts: Record<string, number>;
+          perDay: number;
+        }>,
+    )
+    .catch(() => ({ counts: {}, perDay: 10 }));
+  return { people: data as Person[], ai };
+}
+
+export async function adminSetActive(person: string, active: boolean) {
+  const { error } = await supabase!.rpc("admin_set_active", { person, active });
+  if (error) throw new Error(error.message);
+}
+
+export async function adminRemove(person: string) {
+  const { error } = await supabase!.rpc("admin_remove", { person });
+  if (error) throw new Error(error.message);
+  // Alerts, phones and AI counts kept on the Cloudflare side.
+  await adminServer("forget", { user: person }).catch(console.error);
 }
