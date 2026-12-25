@@ -26,3 +26,18 @@ dist-ssr
 # Cloudflare upload tool cache
 .wrangler
 dist-android
+
+# Private: keys, passwords and settings with them in it
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.p12
+*.pfx
+
+# Neotes backups
+Neotes backup*.json
