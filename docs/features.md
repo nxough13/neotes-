@@ -248,3 +248,5 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Neotes left from a removed account are never called "still online": the "Neotes from another account" question says the account may be gone, and its Remove becomes "Delete from this device" with a warning.
 - The shared AI asks Supabase on every use, so a deactivated or removed account cannot keep using it with a sign-in that is still valid.
 - Signing in with a deactivated account says it is deactivated.
+
+- Unreleased: the sign-in screen tells people to check their spam or junk folder for the code email.

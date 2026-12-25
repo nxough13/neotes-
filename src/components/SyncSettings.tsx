@@ -119,7 +119,7 @@ export function SyncSettings() {
           )}
           <p className="text-sm wrap-anywhere">
             {pendingEmail
-              ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`
+              ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device. Can't find it? Check your spam or junk folder, and mark it "Not spam" so the next one arrives in your inbox.`
               : "Sign in to get your neotes on your other devices too. Any email address works."}
           </p>
           {!pendingEmail && (
