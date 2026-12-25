@@ -136,7 +136,8 @@ begin
   end if;
   insert into public.people as p (user_id, deactivated) values (person, not active)
     on conflict (user_id) do update set deactivated = not active;
-  update auth.users set banned_until = case when active then null else 'infinity'::timestamptz end
+  -- A far-off date, the way Supabase bans: its auth server can't read 'infinity'.
+  update auth.users set banned_until = case when active then null else now() + interval '100 years' end
     where id = person;
   if not active then
     delete from auth.sessions where user_id = person;
