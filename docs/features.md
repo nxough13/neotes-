@@ -220,3 +220,14 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 ## 1.18.2 (2026-12-24)
 
 - Fix: 1.18.1 closed at start on Android and Windows. A notification setting added to tauri.conf.json is not accepted by the notification plugin; the alert icon is now set on each alert instead. The Android widget bridge can no longer stop the app from starting.
+
+## 1.18.3 (2026-12-25)
+
+- Typing on the empty notebook page (the wide layout with no neote open) starts a new Blank neote and goes on in it. Clicking it, or only spaces, makes nothing.
+- "Forgot your PIN?" erases only the passwords kept on this device. Passwords neotes with their own PIN (synced) stay.
+- One damaged neote no longer closes the whole app: it is left out with a notice, and a page that fails shows "This neote can't be opened".
+- New Schedule and synced Passwords neotes are kept even when closed at once.
+- Signing in with another account asks first what to do with the neotes already on the device (add, remove from this device, or sign out). Nothing is uploaded before the answer.
+- Sync gives up on a connection that hangs after 30 seconds, shows Offline and tries again.
+- The daily limit of 10 AI uses is counted before the AI is asked, so many requests at once cannot pass it. Uses that got no answer are given back.
+- Clicking an empty checklist line straight from the title always gives a cursor.

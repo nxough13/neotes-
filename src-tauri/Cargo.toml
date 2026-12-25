@@ -1,6 +1,6 @@
 [package]
 name = "neotes"
-version = "1.18.2"
+version = "1.18.3"
 description = "A better Notepad for the desktop"
 authors = ["nxough13"]
 edition = "2024"
