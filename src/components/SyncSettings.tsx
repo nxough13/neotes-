@@ -9,6 +9,7 @@ import {
   type Cloud,
 } from "../lib/cloud";
 import { SignOutChoice } from "./SignOutChoice";
+import { endedText } from "./AccountEnded";
 import { isTauri } from "@tauri-apps/api/core";
 import { openWebsite } from "../lib/websites";
 
@@ -107,6 +108,15 @@ export function SyncSettings() {
           onSubmit={(event) => void submit(event)}
           className="flex flex-col gap-2"
         >
+          {cloud.ended && !pendingEmail && (
+            <p
+              role="status"
+              className="rounded-button border-2 border-ink bg-paper p-3 text-sm"
+            >
+              <b>{endedText[cloud.ended.kind].title}.</b>{" "}
+              {endedText[cloud.ended.kind].text}
+            </p>
+          )}
           <p className="text-sm wrap-anywhere">
             {pendingEmail
               ? `We sent an email to ${pendingEmail}. Type the code from it here. If it has a link instead, click it on this device.`

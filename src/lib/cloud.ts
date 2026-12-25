@@ -8,6 +8,7 @@ import { db, type Note } from "./db";
 import { sendAlerts } from "./push";
 import {
   deviceOnlyCount,
+  markAccountGone,
   OtherAccount,
   removeLocalCopy,
   switchAccount,
@@ -25,8 +26,9 @@ const PENDING_KEY = "neotes-signing-in";
 const LAST_KEY = "neotes-last-synced";
 /** The name typed at sign-up, until the sign-in finishes and it is saved to the account. */
 const NAME_KEY = "neotes-signing-in-name";
-const SEEN_KEY = "neotes-seen";
-const SEEN_EVERY_MS = 10 * 60_000;
+/** Why the last account stopped syncing, until someone signs in again. */
+const ENDED_KEY = "neotes-account-ended";
+const CHECK_ACCOUNT_MS = 60_000;
 const SERVER = isTauri() ? "https://neotes.neotes.workers.dev" : "";
 const PAUSE_MS = 2000;
 const CHECK_EVERY_MS = 5 * 60_000;
@@ -49,7 +51,24 @@ export type Cloud = {
   /** The name on the account, if one was given. */
   name: string | null;
   /** Set while the neotes here belong to another account. Nothing syncs until the person chooses. */
-  otherAccount: { count: number; unsaved: number } | null;
+  otherAccount: { count: number; unsaved: number; maybeGone: boolean } | null;
+  /** The account here was deactivated or removed, or the server signed it out. */
+  ended: Ended | null;
+};
+
+export type Ended = {
+  kind: "deactivated" | "removed" | "signedOut";
+  email: string | null;
+  /** The person closed the message about it. Settings still says so. */
+  seen: boolean;
+};
+
+const savedEnded = (): Ended | null => {
+  try {
+    return JSON.parse(localStorage.getItem(ENDED_KEY) ?? "null");
+  } catch {
+    return null;
+  }
 };
 
 let state: Cloud = {
@@ -62,6 +81,7 @@ let state: Cloud = {
   lastSynced: Number(localStorage.getItem(LAST_KEY)) || null,
   name: null,
   otherAccount: null,
+  ended: savedEnded(),
 };
 const listeners = new Set<() => void>();
 
@@ -140,12 +160,12 @@ export async function syncNow() {
   running = true;
   set({ status: "syncing" });
   try {
+    if (await accountEnded()) return;
     await sync(remote, session.user.id);
     const lastSynced = Date.now();
     localStorage.setItem(LAST_KEY, String(lastSynced));
     set({ status: "synced", problem: null, lastSynced, otherAccount: null });
     // Reminders for phones. A problem here never makes the sync look failed.
-    void markSeen();
     const { user, access_token } = session;
     void readableNotes()
       .then((notes) => sendAlerts(notes, user.id, access_token))
@@ -158,34 +178,68 @@ export async function syncNow() {
         "Account deactivated",
       )
     ) {
-      set({ status: "error", problem: DEACTIVATED });
+      await endAccount("deactivated");
     } else if (error instanceof OtherAccount) {
-      const { count, unsaved } = error;
-      set({ status: "idle", otherAccount: session && { count, unsaved } });
+      const { count, unsaved, maybeGone } = error;
+      set({
+        status: "idle",
+        otherAccount: session && { count, unsaved, maybeGone },
+      });
     } else {
       // Notes are safe on this device, and the next sync picks up where this one stopped.
       console.error("Could not sync", error);
       set({ status: isOffline(error) ? "offline" : "error" });
     }
+  } finally {
+    running = false;
   }
-  running = false;
   if (again) {
     again = false;
     syncSoon();
   }
 }
 
-const DEACTIVATED =
-  "This account was deactivated, so it can't sync. Your neotes are still on this device.";
+let lastAccountCheck = 0;
+/** Set while Neotes signs out by itself or because the person asked, so it is not taken as the server doing it. */
+let leaving = false;
 
-/** Tells the server this person is still around, for the admin page. Not more than every 10 minutes. */
-async function markSeen() {
-  const last = Number(localStorage.getItem(SEEN_KEY)) || 0;
-  if (Date.now() - last < SEEN_EVERY_MS) return;
-  const { data, error } = await supabase!.rpc("seen");
-  if (error) return; // An older server without the admin part, or offline.
-  if (data === false) set({ status: "error", problem: DEACTIVATED });
-  else localStorage.setItem(SEEN_KEY, String(Date.now()));
+/**
+ * Asks the server whether this account is still active, at most once a minute. The sign-in on this
+ * device stays valid for up to an hour after the admin deactivates or removes the account, so this
+ * is how the person finds out. It also tells the admin page when the person was last active.
+ */
+async function accountEnded() {
+  if (Date.now() - lastAccountCheck < CHECK_ACCOUNT_MS) return false;
+  const { data, error } = await supabase!.rpc("account_status");
+  if (error) return false; // Offline, or a server without this check yet.
+  lastAccountCheck = Date.now();
+  if (data === "deactivated" || data === "removed") {
+    await endAccount(data);
+    return true;
+  }
+  return false;
+}
+
+/** Signs out here and says why. The neotes stay on this device. */
+async function endAccount(kind: Ended["kind"]) {
+  // The online copy is gone, so the neotes here may be the only one: never call them "still online".
+  if (kind !== "deactivated") await markAccountGone().catch(console.error);
+  const ended: Ended = { kind, email: state.email, seen: false };
+  localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+  if (session) {
+    leaving = true;
+    await supabase!.auth.signOut({ scope: "local" }).catch(console.error);
+    leaving = false;
+  }
+  set({ ended, status: "idle" });
+}
+
+/** The person read the message about their account. */
+export function closeEndedMessage() {
+  if (!state.ended) return;
+  const ended = { ...state.ended, seen: true };
+  localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+  set({ ended });
 }
 
 /** Saves the name typed at sign-up to the account, once the sign-in is done. */
@@ -204,7 +258,8 @@ function changeSession(next: Session | null) {
   session = next;
   if (!changedPerson) return;
   if (next) setPendingEmail(null);
-  localStorage.removeItem(SEEN_KEY);
+  lastAccountCheck = 0;
+  if (next) localStorage.removeItem(ENDED_KEY);
   const name = next?.user.user_metadata?.name;
   set({
     email: next?.user.email ?? null,
@@ -212,6 +267,7 @@ function changeSession(next: Session | null) {
     status: "idle",
     problem: null,
     otherAccount: null,
+    ...(next ? { ended: null } : {}),
   });
   // Not inside this callback: Supabase waits for it to finish.
   setTimeout(async () => {
@@ -233,7 +289,13 @@ function changeSession(next: Session | null) {
 /** Call once, when Neotes starts. */
 export function startCloud() {
   if (!supabase) return;
-  supabase.auth.onAuthStateChange((_event, next) => changeSession(next));
+  supabase.auth.onAuthStateChange((event, next) => {
+    // Signed out without anyone asking: the server refused the sign-in, as it does once an account
+    // is deactivated or removed and the check above did not get to say so first.
+    if (event === "SIGNED_OUT" && session && !leaving && !state.ended)
+      setTimeout(() => void endAccount("signedOut"));
+    changeSession(next);
+  });
   if (isTauri()) {
     listen<string>(
       "sign-in",
@@ -273,6 +335,8 @@ function explain(error: {
   if (error.code === "otp_expired") {
     return "That code or link is wrong, too old, or was already used. Send a new email to try again.";
   }
+  if (/banned/i.test(error.message) || error.code === "user_banned")
+    return "This account is deactivated, so it can't sign in. Ask the admin of Neotes.";
   if (error.status === 429)
     return "Too many tries for now. Wait a while, then try again.";
   return error.message;
@@ -333,7 +397,12 @@ async function finishSignIn(query: string) {
 
 export async function signOut() {
   // Only here. Other devices stay signed in.
-  await supabase!.auth.signOut({ scope: "local" });
+  leaving = true;
+  try {
+    await supabase!.auth.signOut({ scope: "local" });
+  } finally {
+    leaving = false;
+  }
 }
 
 /** What to do with another account's neotes on this device. See switchAccount. */

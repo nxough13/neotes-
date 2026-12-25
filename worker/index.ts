@@ -99,6 +99,27 @@ async function isAdmin(request: Request, env: Env): Promise<boolean> {
   return response.ok && (await response.json()) === true;
 }
 
+/** 'active', 'deactivated' or 'removed', from Supabase with the person's own sign-in. */
+async function accountStatus(request: Request, env: Env): Promise<string> {
+  const response = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/rpc/account_status`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: request.headers.get("Authorization") ?? "",
+        apikey: env.SUPABASE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    },
+  );
+  // Before account-status.sql is run there is no such function, and a Supabase outage should not
+  // stop everyone: both count as active.
+  if (response.status === 404 || response.status >= 500) return "active";
+  if (!response.ok) return "unknown";
+  return String(await response.json());
+}
+
 /** The admin page's part here: AI uses today, and forgetting a removed account. */
 async function admin(
   request: Request,
@@ -142,8 +163,13 @@ async function api(request: Request, env: Env, path: string) {
   > | null;
   if (!input) return new Response("Bad request", { status: 400 });
   // With their own key, people need not sign in.
-  if (path === "/api/ai" && request.method === "POST")
-    return useAi(env, await personOf(request, env), input);
+  if (path === "/api/ai" && request.method === "POST") {
+    // A sign-in token stays valid for up to an hour after the admin deactivates or removes the
+    // account, so the shared AI asks Supabase each time. With their own key, nobody is counted.
+    const person = await personOf(request, env);
+    const allowed = person && (await accountStatus(request, env)) === "active";
+    return useAi(env, allowed ? person : null, input);
+  }
 
   if (path.startsWith("/api/admin/") && request.method === "POST")
     return admin(request, env, path, input);

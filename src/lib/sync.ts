@@ -31,6 +31,8 @@ export class OtherAccount extends Error {
     readonly count: number,
     /** How many of those have changes the other account does not have. */
     readonly unsaved: number,
+    /** The other account may have been removed, so these may be the only copy. */
+    readonly maybeGone = false,
   ) {
     super("The neotes on this device belong to another account");
   }
@@ -81,7 +83,8 @@ async function matchAccount(userId: string) {
     if (state?.userId === userId) return;
     if (state) {
       const { ids, unsaved } = await localNotes();
-      if (ids.length) throw new OtherAccount(ids.length, unsaved);
+      if (ids.length)
+        throw new OtherAccount(ids.length, unsaved, Boolean(state.maybeGone));
     }
     await startAccount(userId);
   });
@@ -99,7 +102,9 @@ export async function switchAccount(userId: string, choice: "add" | "remove") {
     async () => {
       if (choice === "remove") {
         const { ids, unsaved } = await localNotes();
-        if (unsaved) throw new OtherAccount(ids.length, unsaved);
+        const gone = Boolean((await db.syncState.get("state"))?.maybeGone);
+        // When the account may be gone, the person was told this deletes them for good.
+        if (unsaved && !gone) throw new OtherAccount(ids.length, unsaved);
         await db.notes.bulkDelete(ids);
         await db.noteVersions.where("noteId").anyOf(ids).delete();
         await db.opened.bulkDelete(ids);
@@ -107,6 +112,11 @@ export async function switchAccount(userId: string, choice: "add" | "remove") {
       await startAccount(userId);
     },
   );
+}
+
+/** The account this device synced with may be gone, so its neotes here may be the only copy. */
+export async function markAccountGone() {
+  await db.syncState.update("state", { maybeGone: true });
 }
 
 /** Neotes here whose latest changes are not online yet. */

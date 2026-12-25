@@ -419,3 +419,21 @@ test("signing out with Remove takes synced neotes off, keeps phone-only password
   await removeLocalCopy(true);
   expect(await db.notes.get(secret)).toBeUndefined();
 });
+
+test("neotes from an account that may be gone are never called safe online", async () => {
+  const { markAccountGone } = await import("./sync");
+  await db.delete();
+  await db.open();
+  const id = await createNote("note");
+  await updateNote(id, { content: text("only copy") });
+  await sync(new Server(), "gone-user");
+  await updateNote(id, { content: text("changed after") });
+  await markAccountGone();
+
+  const asked = await sync(new Server(), "new-user").catch((error) => error);
+  expect(asked).toBeInstanceOf(OtherAccount);
+  expect(asked.maybeGone).toBe(true);
+  // The person was told this deletes them for good, so unsent changes do not block it.
+  await switchAccount("new-user", "remove");
+  expect(await db.notes.get(id)).toBeUndefined();
+});

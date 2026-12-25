@@ -165,5 +165,7 @@ $$;
 revoke execute on function public.admin_remove from public, anon;
 grant execute on function public.admin_remove to authenticated;
 
+-- Also run account-status.sql, which lets the app tell people their account was deactivated or removed.
+
 -- Make yourself the admin: sign in to Neotes once with this email first, then run this line.
 -- insert into public.admins (user_id) select id from auth.users where email = 'YOUR EMAIL HERE';

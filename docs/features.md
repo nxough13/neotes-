@@ -241,3 +241,10 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Admin dashboard at /admin in the web app (a link shows in Settings > Sync for the admin only): number tiles, All and Deactivated filters, search, a table on the laptop and a list on the phone, and a side panel (full screen on the phone) to deactivate, reactivate (with Undo) or remove an account after typing REMOVE. Every check runs on the server: supabase/admin.sql adds the admins list, deactivating (blocks sign-in, sync and sessions, keeps the synced neotes) and removing. No neotes, titles or PINs are ever shown.
 - Signing in has an optional "Your name" box. The name is saved to the account and shows in Settings and on the admin page.
 - A deactivated account sees a message in Settings instead of syncing.
+
+## 1.21.0 (2026-12-25)
+
+- People are told when the admin deactivates or removes their account: within a minute of syncing the app asks the server (account-status.sql), signs out on this device and shows "Your account is deactivated" or "This account was removed"; Settings keeps saying so. If the server signs the person out first, it says "You were signed out". The neotes stay on the device.
+- Neotes left from a removed account are never called "still online": the "Neotes from another account" question says the account may be gone, and its Remove becomes "Delete from this device" with a warning.
+- The shared AI asks Supabase on every use, so a deactivated or removed account cannot keep using it with a sign-in that is still valid.
+- Signing in with a deactivated account says it is deactivated.

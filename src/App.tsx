@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { AccountChoice } from "./components/AccountChoice";
+import { AccountEnded } from "./components/AccountEnded";
 import { PageCrash } from "./components/CrashScreen";
 import { EmptyPage } from "./components/EmptyPage";
 import { Home } from "./components/Home";
@@ -517,10 +518,7 @@ function Neotes({ notes, hidden }: NeotesProps) {
               </section>
             ) : (
               panel.expanded && (
-                <section
-                  aria-label="Open neote"
-                  className="min-w-0 flex-1"
-                >
+                <section aria-label="Open neote" className="min-w-0 flex-1">
                   <EmptyPage onOpen={openNote} />
                 </section>
               )
@@ -593,6 +591,9 @@ function Neotes({ notes, hidden }: NeotesProps) {
         />
         <WidgetOffer />
         {cloud.otherAccount && <AccountChoice {...cloud.otherAccount} />}
+        {cloud.ended && !cloud.ended.seen && (
+          <AccountEnded ended={cloud.ended} />
+        )}
 
         {sheet === null && ringingNow.length > 0 && (
           <ReminderCards ringing={ringingNow} now={now} onOpenNote={openNote} />

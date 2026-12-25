@@ -59,7 +59,13 @@ export type NoteVersion = {
 export type SyncedNote = { id: string; rev: number; base: Note | null };
 
 /** One row: the account, and the last online change this device has seen. */
-export type SyncState = { key: "state"; userId: string; cursor: number };
+export type SyncState = {
+  key: "state";
+  userId: string;
+  cursor: number;
+  /** The account may be gone (removed, or signed out by the server), so the neotes here may be the only copy. */
+  maybeGone?: boolean;
+};
 
 /** When a note was last looked at on this device, for the "not opened in a while" reminder. */
 export type OpenedNote = { id: string; at: number; muted?: boolean };

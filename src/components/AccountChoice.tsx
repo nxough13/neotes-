@@ -5,13 +5,13 @@ import { chooseAccount, signOut } from "../lib/cloud";
 const button =
   "min-h-10 rounded-button border-2 border-ink px-3 py-2 font-bold disabled:opacity-50";
 
-type Props = { count: number; unsaved: number };
+type Props = { count: number; unsaved: number; maybeGone?: boolean };
 
 /**
  * After signing in with a different account: asks what happens to the neotes the last one left on
  * this device. It cannot be waved away, because nothing syncs until there is an answer.
  */
-export function AccountChoice({ count, unsaved }: Props) {
+export function AccountChoice({ count, unsaved, maybeGone = false }: Props) {
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), []);
@@ -43,28 +43,28 @@ export function AccountChoice({ count, unsaved }: Props) {
         </h2>
         <p id="account-text">
           {one ? "1 neote" : `${count} neotes`} on this device{" "}
-          {one ? "is" : "are"} from the account that was signed in here before.
-          What should happen to {one ? "it" : "them"}? Nothing syncs until you
-          choose.
+          {one ? "is" : "are"} from the account that was signed in here before
+          {maybeGone ? ", which may have been removed" : ""}. What should happen
+          to {one ? "it" : "them"}? Nothing syncs until you choose.
         </p>
         <button
           type="button"
-          disabled={busy || unsaved > 0}
+          disabled={busy || (unsaved > 0 && !maybeGone)}
           onClick={() => run(() => chooseAccount("remove"))}
           className={`${button} bg-todo text-on-type`}
         >
-          Remove from this device
+          {maybeGone ? "Delete from this device" : "Remove from this device"}
           <span className="block font-normal">
-            {one ? "It stays" : "They stay"} in the other account.
+            {maybeGone
+              ? `${one ? "It" : "They"} may not be online anymore, so this could delete ${one ? "it" : "them"} for good.`
+              : `${one ? "It stays" : "They stay"} in the other account.`}
           </span>
         </button>
-        {unsaved > 0 && (
+        {unsaved > 0 && !maybeGone && (
           <p>
             <b>
-              {unsaved === 1
-                ? "1 has changes"
-                : `${unsaved} have changes`}{" "}
-              that aren't in the other account yet
+              {unsaved === 1 ? "1 has changes" : `${unsaved} have changes`} that
+              aren't in the other account yet
             </b>
             , so removing is off. To save them, sign out, sign in with the other
             account and wait until everything is synced.
