@@ -250,3 +250,13 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Signing in with a deactivated account says it is deactivated.
 
 - Unreleased: the sign-in screen tells people to check their spam or junk folder for the code email.
+
+## 1.21.1 (2026-12-25)
+
+- The sign-out question checks for unsent changes once. Before, it synced without stopping while it was open.
+- Signing out stops the account's reminders on that phone (web app). After Keep, signing in again brings them back. Remove also clears the person's own AI key, the words of coming reminders and flashcard progress, and on the laptop asks (unchecked) about deleting the daily backups. Backups the person saved stay.
+- Deactivating someone also stops their reminders. If reminders could not be cleared, the admin page says so.
+- Reminders: 10 phones for each person at most, and everyone's first due alert goes out before anyone's second.
+- Limits: 2 MB for one neote and 50 MB for one account (supabase/limits.sql). Settings says when one is reached; the neotes stay on the device.
+- Removing an account no longer tells other people's devices which rows were deleted (supabase/limits.sql).
+- The sign-in screen says to check the spam folder.

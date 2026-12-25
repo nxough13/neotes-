@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAi } from "../lib/ai";
+import { autoBackupCount } from "../lib/autoBackup";
 import { signOut, signOutAndRemove, signOutCheck } from "../lib/cloud";
+import { clearLeftovers } from "../lib/leftovers";
 
 const button =
   "min-h-10 rounded-button border-2 border-ink px-3 py-2 text-left font-bold disabled:opacity-50";
@@ -15,15 +18,24 @@ export function SignOutChoice({ onClose }: { onClose: () => void }) {
     deviceOnly: number;
   } | null>(null);
   const [alsoDeviceOnly, setAlsoDeviceOnly] = useState(false);
+  const [backups, setBackups] = useState(0);
+  const [alsoBackups, setAlsoBackups] = useState(false);
+  const { own } = useAi();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
+  // Once, when the question opens. The check syncs, and a sync draws this again, so tied to
+  // anything that changes then it would go round and round.
   useEffect(() => {
     box.current?.focus();
     signOutCheck()
       .then(setCheck)
       .catch(() => setCheck({ unsent: 0, deviceOnly: 0 }));
+    autoBackupCount().then(setBackups).catch(console.error);
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -38,15 +50,20 @@ export function SignOutChoice({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setProblem(null);
     try {
-      const unsent = await signOutAndRemove(alsoDeviceOnly);
+      const unsent = await signOutAndRemove(alsoDeviceOnly, alsoBackups);
       if (unsent) {
         setCheck((now) => now && { ...now, unsent });
         setProblem(unsentText(unsent));
-      } else onClose();
+      } else {
+        clearLeftovers();
+        onClose();
+      }
     } catch (error) {
       console.error(error);
       setProblem(
-        "Could not remove them. Nothing was removed, and you are still signed in.",
+        alsoBackups
+          ? "Could not remove everything. Your neotes are still here, and you are still signed in. Some daily backups may be deleted already."
+          : "Could not remove them. Nothing was removed, and you are still signed in.",
       );
     }
     setBusy(false);
@@ -100,8 +117,27 @@ export function SignOutChoice({ onClose }: { onClose: () => void }) {
               <span className="block font-normal">
                 Signing in again brings them back. For a phone or computer that
                 isn't yours.
+                {own && " Your own AI key is removed too."}
               </span>
             </button>
+            {backups > 0 && (
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={alsoBackups}
+                  disabled={busy}
+                  onChange={(event) => setAlsoBackups(event.target.checked)}
+                  className="mt-0.5 size-4 shrink-0 accent-accent"
+                />
+                <span>
+                  Also delete the{" "}
+                  {backups === 1 ? "daily backup" : `${backups} daily backups`}{" "}
+                  in Documents, Neotes backups. <b>This can't be undone.</b>{" "}
+                  Anyone who uses this computer can read them. Backups you saved
+                  yourself stay.
+                </span>
+              </label>
+            )}
             {deviceOnly > 0 && (
               <label className="flex items-start gap-2">
                 <input

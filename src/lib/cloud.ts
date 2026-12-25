@@ -5,7 +5,8 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { liveQuery } from "dexie";
 import { SUPABASE_KEY, SUPABASE_URL } from "./cloudConfig";
 import { db, type Note } from "./db";
-import { sendAlerts } from "./push";
+import { deleteAutoBackups } from "./autoBackup";
+import { leavePush, rejoinPush, sendAlerts } from "./push";
 import {
   deviceOnlyCount,
   markAccountGone,
@@ -188,7 +189,10 @@ export async function syncNow() {
     } else {
       // Notes are safe on this device, and the next sync picks up where this one stopped.
       console.error("Could not sync", error);
-      set({ status: isOffline(error) ? "offline" : "error" });
+      set({
+        status: isOffline(error) ? "offline" : "error",
+        problem: storageProblem(error),
+      });
     }
   } finally {
     running = false;
@@ -197,6 +201,16 @@ export async function syncNow() {
     again = false;
     syncSoon();
   }
+}
+
+/** The two limits in supabase/limits.sql. The other neotes still sync. */
+function storageProblem(error: unknown) {
+  const message = String((error as { message?: string })?.message);
+  if (message.includes("Neote too big"))
+    return "A neote is too big to sync (over 2 MB). It's safe on this device. Split it into smaller neotes to sync it.";
+  if (message.includes("Account storage full"))
+    return "Your account's online space is full, so new changes stay on this device. Delete neotes you don't need and empty the Trash.";
+  return null;
 }
 
 let lastAccountCheck = 0;
@@ -226,6 +240,7 @@ async function endAccount(kind: Ended["kind"]) {
   if (kind !== "deactivated") await markAccountGone().catch(console.error);
   const ended: Ended = { kind, email: state.email, seen: false };
   localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+  await leavePush(session?.access_token ?? null, false).catch(console.error);
   if (session) {
     leaving = true;
     await supabase!.auth.signOut({ scope: "local" }).catch(console.error);
@@ -274,6 +289,7 @@ function changeSession(next: Session | null) {
     await supabase!.removeAllChannels();
     if (!session) return;
     void saveTypedName();
+    rejoinPush(session.access_token).catch(console.error);
     supabase!
       .channel("notes")
       .on(
@@ -396,6 +412,11 @@ async function finishSignIn(query: string) {
 }
 
 export async function signOut() {
+  await leavePush(session?.access_token ?? null, true).catch(console.error);
+  await endSession();
+}
+
+async function endSession() {
   // Only here. Other devices stay signed in.
   leaving = true;
   try {
@@ -435,18 +456,26 @@ export async function signOutCheck() {
 
 /**
  * Signs out and takes the neotes off this device. They stay online, so signing in again brings
- * them back. Returns how many are not online yet when it refuses, else 0.
+ * them back. Returns how many are not online yet when it refuses, else 0. The laptop's daily
+ * backups go first, so if that fails nothing else is gone yet.
  */
-export async function signOutAndRemove(alsoDeviceOnly: boolean) {
+export async function signOutAndRemove(
+  alsoDeviceOnly: boolean,
+  alsoBackups: boolean,
+) {
   const { unsent } = await signOutCheck();
   if (unsent) return unsent;
+  if (alsoBackups) await deleteAutoBackups();
+  // Before the neotes go: a slow answer after that would give a sync time to bring them back.
+  await leavePush(session?.access_token ?? null, false).catch(console.error);
   try {
     await removeLocalCopy(alsoDeviceOnly);
   } catch (error) {
     if (error instanceof OtherAccount) return error.unsaved;
     throw error;
   }
-  await signOut();
+  clearTimeout(timer);
+  await endSession();
   return 0;
 }
 
@@ -506,14 +535,29 @@ export async function adminPeople() {
   return { people: data as Person[], ai };
 }
 
+/** Alerts, phones and AI counts kept on the Cloudflare side. False when it could not be done. */
+const forgetOnServer = async (person: string) => {
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      await adminServer("forget", { user: person });
+      return true;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  return false;
+};
+
+/** False when the account changed, but its reminders could not be cleared. */
 export async function adminSetActive(person: string, active: boolean) {
   const { error } = await supabase!.rpc("admin_set_active", { person, active });
   if (error) throw new Error(error.message);
+  // Reminders stop too. Signing in again after a reactivation sends them again.
+  return active || forgetOnServer(person);
 }
 
 export async function adminRemove(person: string) {
   const { error } = await supabase!.rpc("admin_remove", { person });
   if (error) throw new Error(error.message);
-  // Alerts, phones and AI counts kept on the Cloudflare side.
-  await adminServer("forget", { user: person }).catch(console.error);
+  return forgetOnServer(person);
 }

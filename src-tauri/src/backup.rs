@@ -1,7 +1,10 @@
 //! Backups as files: saved where the person picks, read back from a picked file, and one made
 //! automatically each day in Documents\Neotes backups, keeping the last 7.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -76,7 +79,20 @@ pub fn backup_auto(app: AppHandle, day: String, text: String) -> Result<(), Stri
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     fs::write(dir.join(format!("{AUTO_PREFIX}{day}.json")), text)
         .map_err(|error| error.to_string())?;
-    let mut autos: Vec<PathBuf> = fs::read_dir(&dir)
+    let autos = auto_backups(&dir)?;
+    let extra = autos.len().saturating_sub(KEEP);
+    for old in autos.into_iter().take(extra) {
+        let _ = fs::remove_file(old);
+    }
+    Ok(())
+}
+
+/// The automatic backups in the folder, oldest first. Never the ones the person saved.
+fn auto_backups(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut autos: Vec<PathBuf> = fs::read_dir(dir)
         .map_err(|error| error.to_string())?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|path| {
@@ -86,11 +102,25 @@ pub fn backup_auto(app: AppHandle, day: String, text: String) -> Result<(), Stri
         })
         .collect();
     autos.sort();
-    let extra = autos.len().saturating_sub(KEEP);
-    for old in autos.into_iter().take(extra) {
-        let _ = fs::remove_file(old);
+    Ok(autos)
+}
+
+fn delete_auto_backups(dir: &Path) -> Result<(), String> {
+    for file in auto_backups(dir)? {
+        fs::remove_file(file).map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn backup_auto_count(app: AppHandle) -> Result<usize, String> {
+    Ok(auto_backups(&folder(&app)?)?.len())
+}
+
+/// For signing out with Remove, when the person ticked it.
+#[tauri::command]
+pub fn backup_auto_delete(app: AppHandle) -> Result<(), String> {
+    delete_auto_backups(&folder(&app)?)
 }
 
 /// Shows the backups folder in File Explorer.
@@ -99,4 +129,25 @@ pub fn backup_open_folder(app: AppHandle) -> Result<(), String> {
     let dir = folder(&app)?;
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     tauri_plugin_opener::open_path(dir, None::<&str>).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_automatic_backups_are_deleted() {
+        let dir = std::env::temp_dir().join(format!("neotes-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mine = "Neotes backup 2026-12-23 0910.json";
+        for name in ["Neotes auto backup 2026-12-24.json", "Neotes auto backup 2026-12-25.json", mine, "other.txt"] {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        assert_eq!(auto_backups(&dir).unwrap().len(), 2);
+        delete_auto_backups(&dir).unwrap();
+        assert_eq!(auto_backups(&dir).unwrap().len(), 0);
+        assert!(dir.join(mine).exists() && dir.join("other.txt").exists());
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(auto_backups(&dir).unwrap().len(), 0);
+    }
 }

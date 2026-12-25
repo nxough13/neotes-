@@ -59,6 +59,9 @@ const aiResetTime = () => {
   return clock(next);
 };
 
+const notCleared = (person: Person, done: string) =>
+  `${displayName(person)} is ${done}, but the reminders already waiting for them could not be cleared, so their phone may still get some for up to two weeks.`;
+
 const displayName = (person: Person) => person.name ?? "No name";
 const initial = (person: Person) =>
   (person.name ?? person.email).trim().charAt(0).toUpperCase() || "?";
@@ -133,9 +136,10 @@ export function AdminPage() {
     setBusy(true);
     setProblem(null);
     try {
-      await adminSetActive(person.id, active);
+      const cleared = await adminSetActive(person.id, active);
       setJustDeactivated(active ? null : person.id);
       await load();
+      if (!cleared) setProblem(notCleared(person, "deactivated"));
     } catch (error) {
       setProblem(
         `Could not ${active ? "reactivate" : "deactivate"} ${displayName(person)}: ${(error as Error).message}`,
@@ -148,11 +152,12 @@ export function AdminPage() {
     setBusy(true);
     setProblem(null);
     try {
-      await adminRemove(person.id);
+      const cleared = await adminRemove(person.id);
       setRemoving(null);
       setOpenId(null);
       setJustDeactivated(null);
       await load();
+      if (!cleared) setProblem(notCleared(person, "removed"));
     } catch (error) {
       setProblem(
         `Could not remove ${displayName(person)}: ${(error as Error).message}`,

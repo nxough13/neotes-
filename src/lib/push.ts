@@ -82,6 +82,7 @@ const call = (path: string, method: string, token: string, body: unknown) =>
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout?.(10_000),
   }).then((response) => {
     if (!response.ok)
       throw new Error(`The alert server said ${response.status}`);
@@ -153,6 +154,47 @@ export async function turnOnPush(token: string) {
       userVisibleOnly: true,
       applicationServerKey: keyBytes(PUSH_KEY),
     }));
+  await call("subscribe", "POST", token, subscription.toJSON());
+  setPushState("on");
+}
+
+/** The browser's own sign-up for notifications, if this phone has one. */
+const signedUpHere = async () =>
+  pushPossible()
+    ? ((await (
+        await navigator.serviceWorker.getRegistration()
+      )?.pushManager.getSubscription()) ?? null)
+    : null;
+
+/**
+ * Before signing out: this phone gets no more of the account's reminders. With `comingBack` the
+ * phone's own part stays, so signing in again brings them back without asking.
+ */
+export async function leavePush(token: string | null, comingBack: boolean) {
+  // Holds the reminders' words, and an account that comes back has to send its reminders again.
+  forgetSentAlerts();
+  const subscription = await signedUpHere();
+  if (!subscription) return;
+  const told =
+    token !== null &&
+    (await call("unsubscribe", "POST", token, {
+      endpoint: subscription.endpoint,
+    }).then(
+      () => true,
+      () => false,
+    ));
+  if (told && comingBack) return;
+  // Also when the server could not be told: nothing it sends can arrive any more.
+  await subscription.unsubscribe();
+  setPushState("off");
+}
+
+export const forgetSentAlerts = () => localStorage.removeItem(SENT_KEY);
+
+/** After signing in: a phone with notifications on gets them for this account. */
+export async function rejoinPush(token: string) {
+  const subscription = await signedUpHere();
+  if (!subscription || Notification.permission !== "granted") return;
   await call("subscribe", "POST", token, subscription.toJSON());
   setPushState("on");
 }

@@ -7,6 +7,13 @@ import { desktop } from "./platform";
 export const AUTO_KEY = "neotes-auto-backup";
 const CHECK_EVERY_MS = 60 * 60_000;
 
+/** How many daily backups are on this computer. */
+export const autoBackupCount = async () =>
+  desktop ? await invoke<number>("backup_auto_count") : 0;
+
+/** Deletes the daily backups. Ones the person saved stay. */
+export const deleteAutoBackups = () => invoke("backup_auto_delete");
+
 /** Laptop app only: once a day, a backup in Documents\Neotes backups. Call once, when Neotes starts. */
 export function startAutoBackup() {
   if (!desktop) return;

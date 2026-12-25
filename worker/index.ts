@@ -54,6 +54,10 @@ const ORIGINS = [
   "http://localhost:1420",
 ];
 const MOST_ALERTS = 500;
+/** Phones one person can get alerts on. Turning on one more forgets the oldest. */
+const MOST_PHONES = 10;
+/** Cloudflare's free plan allows 50 requests each time the worker runs. */
+const MOST_SENDS = 45;
 /** Alerts are a minute late at most; ones far past their time (the server was down) are dropped. */
 const LATE_MS = 15 * 60_000;
 
@@ -184,7 +188,7 @@ async function api(request: Request, env: Env, path: string) {
       return new Response("Bad subscription", { status: 400 });
     await env.DB.prepare(
       "INSERT INTO subscriptions (endpoint, user_id, p256dh, auth, created) VALUES (?, ?, ?, ?, ?) " +
-        "ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth",
+        "ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created = excluded.created",
     )
       .bind(
         endpoint,
@@ -193,6 +197,12 @@ async function api(request: Request, env: Env, path: string) {
         text(keys.auth, 100),
         Date.now(),
       )
+      .run();
+    await env.DB.prepare(
+      "DELETE FROM subscriptions WHERE user_id = ?1 AND endpoint NOT IN " +
+        "(SELECT endpoint FROM subscriptions WHERE user_id = ?1 ORDER BY created DESC, rowid DESC LIMIT ?2)",
+    )
+      .bind(person, MOST_PHONES)
       .run();
     return new Response(null, { status: 204 });
   }
@@ -363,56 +373,99 @@ async function askShared(env: Env, job: Job, mayUseGemini: boolean) {
   return { answer, by };
 }
 
-/** Sends what is due, once a minute. */
+/** Sends what is due, once a minute. What does not fit this time goes out in the next minutes. */
 async function sendDue(env: Env) {
   const now = Date.now();
+  // Everyone's first alert comes before anyone's second, so one person with very many alerts
+  // cannot hold up the rest. Only people with a phone to send to.
   const { results: due } = await env.DB.prepare(
-    "SELECT user_id, key, title, body FROM alerts WHERE sent = 0 AND at <= ? AND at > ? ORDER BY at LIMIT 40",
+    "SELECT id, user_id, key, title, body FROM (SELECT rowid AS id, user_id, key, title, body, at, " +
+      "ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY at) AS turn FROM alerts " +
+      "WHERE sent = 0 AND at <= ? AND at > ? AND user_id IN (SELECT user_id FROM subscriptions)) " +
+      "ORDER BY turn, at LIMIT 40",
   )
     .bind(now, now - LATE_MS)
-    .all<{ user_id: string; key: string; title: string; body: string }>();
-  const phones = new Map<string, Subscription[]>();
-  for (const alert of due) {
-    if (!phones.has(alert.user_id))
-      phones.set(
-        alert.user_id,
-        (
-          await env.DB.prepare(
-            "SELECT endpoint, p256dh, auth FROM subscriptions WHERE user_id = ?",
-          )
-            .bind(alert.user_id)
-            .all<Subscription>()
-        ).results,
-      );
-    // Marked first, so a failure never sends the same alert twice.
-    await env.DB.prepare(
-      "UPDATE alerts SET sent = 1 WHERE user_id = ? AND key = ?",
-    )
-      .bind(alert.user_id, alert.key)
-      .run();
-    for (const phone of phones.get(alert.user_id)!) {
-      try {
-        const { url, init } = await pushRequest(
-          phone,
-          { title: alert.title, body: alert.body, tag: alert.key },
-          JSON.parse(env.VAPID_PRIVATE),
-          "https://neotes.neotes.workers.dev",
-        );
-        const response = await fetch(url, init);
-        // The phone turned notifications off, or Neotes was removed from it.
-        if (response.status === 404 || response.status === 410)
-          await env.DB.prepare("DELETE FROM subscriptions WHERE endpoint = ?")
-            .bind(phone.endpoint)
-            .run();
-      } catch (error) {
-        console.error("Could not send", error);
-      }
-    }
-  }
+    .all<{
+      id: number;
+      user_id: string;
+      key: string;
+      title: string;
+      body: string;
+    }>();
+  if (due.length) await send(env, due);
   // Old alerts are of no use.
   await env.DB.prepare("DELETE FROM alerts WHERE at < ?")
     .bind(now - 2 * 86_400_000)
     .run();
+}
+
+async function send(
+  env: Env,
+  due: {
+    id: number;
+    user_id: string;
+    key: string;
+    title: string;
+    body: string;
+  }[],
+) {
+  const people = [...new Set(due.map((alert) => alert.user_id))];
+  const marks = (list: unknown[]) => list.map(() => "?").join(", ");
+  const { results: phones } = await env.DB.prepare(
+    `SELECT user_id, endpoint, p256dh, auth FROM subscriptions WHERE user_id IN (${marks(people)})`,
+  )
+    .bind(...people)
+    .all<Subscription & { user_id: string }>();
+  const sending: (() => Promise<string | null>)[] = [];
+  const ids: number[] = [];
+  for (const alert of due) {
+    const mine = phones.filter((phone) => phone.user_id === alert.user_id);
+    if (sending.length + mine.length > MOST_SENDS && ids.length) break;
+    ids.push(alert.id);
+    for (const phone of mine.slice(0, MOST_PHONES))
+      sending.push(() => sendOne(env, phone, alert));
+  }
+  // Marked first, so a failure never sends the same alert twice.
+  await env.DB.prepare(
+    `UPDATE alerts SET sent = 1 WHERE rowid IN (${marks(ids)})`,
+  )
+    .bind(...ids)
+    .run();
+  const gone = new Set<string>();
+  for (const one of sending) {
+    const endpoint = await one();
+    if (endpoint) gone.add(endpoint);
+  }
+  if (gone.size)
+    await env.DB.prepare(
+      `DELETE FROM subscriptions WHERE endpoint IN (${marks([...gone])})`,
+    )
+      .bind(...gone)
+      .run();
+}
+
+/** Returns the phone's address when it no longer takes alerts. */
+async function sendOne(
+  env: Env,
+  phone: Subscription,
+  alert: { key: string; title: string; body: string },
+) {
+  try {
+    const { url, init } = await pushRequest(
+      phone,
+      { title: alert.title, body: alert.body, tag: alert.key },
+      JSON.parse(env.VAPID_PRIVATE),
+      "https://neotes.neotes.workers.dev",
+    );
+    const response = await fetch(url, init);
+    // The phone turned notifications off, or Neotes was removed from it.
+    return response.status === 404 || response.status === 410
+      ? phone.endpoint
+      : null;
+  } catch (error) {
+    console.error("Could not send", error);
+    return null;
+  }
 }
 
 export default {

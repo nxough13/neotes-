@@ -103,6 +103,8 @@ pub fn run() {
             backup::backup_save,
             backup::backup_pick,
             backup::backup_auto,
+            backup::backup_auto_count,
+            backup::backup_auto_delete,
             backup::backup_open_folder,
             sign_in::sign_in_wait,
             clipboard::copy_secret,

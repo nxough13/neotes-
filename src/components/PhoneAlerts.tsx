@@ -94,7 +94,7 @@ function WebAlerts() {
           {busy ? "One moment…" : state === "on" ? "Turn off" : "Turn on"}
         </button>
       )}
-      {state === "on" && (
+      {cloud.email && state === "on" && (
         <p className="mt-1.5 text-sm">
           On. Alerts may come up to a minute late.
         </p>
