@@ -2,6 +2,7 @@ import { saveNow } from "./autosave";
 import { createNote, db, updateNote } from "./db";
 import {
   newWord,
+  savedFields,
   sameWord,
   wordsDoc,
   wordsIn,
@@ -48,7 +49,9 @@ export async function saveWord(
   let id = "";
   await changeWords(noteId, (words) => {
     const old = words.find((word) => sameWord(word.term, term));
-    const word = old ? { ...old, ...(meaning ?? {}) } : newWord(term, meaning);
+    const word = old
+      ? { ...old, ...(meaning ? savedFields(meaning) : {}) }
+      : newWord(term, meaning);
     id = word.id;
     return [word, ...words.filter((other) => other !== old)];
   });

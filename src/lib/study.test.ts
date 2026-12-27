@@ -10,7 +10,7 @@ import {
   type Card,
 } from "./study";
 import {
-  fromFreeDictionary,
+  englishMeaning,
   fromWiktionary,
   plainText,
   wordsDoc,
@@ -106,7 +106,7 @@ test("Again cards come back at the end of the round", () => {
 
 test("dictionary answers become meanings", () => {
   expect(
-    fromFreeDictionary([
+    englishMeaning("serendipity", [
       {
         phonetic: "/ˌsɛ.ɹən.ˈdɪ.pɪ.ti/",
         meanings: [
@@ -128,6 +128,16 @@ test("dictionary answers become meanings", () => {
     part: "noun",
     meaning: "Finding good things by chance",
     example: "pure serendipity",
+    senses: [],
+    choices: [
+      {
+        part: "noun",
+        meaning: "Finding good things by chance",
+        example: "pure serendipity",
+      },
+    ],
+    synonyms: [],
+    antonyms: [],
   });
   const tagalog = fromWiktionary({
     en: [
@@ -157,6 +167,16 @@ test("dictionary answers become meanings", () => {
     part: "noun",
     meaning: "Sulking; ill humor & pouting",
     example: "Nagtatampo siya.",
+    senses: [],
+    choices: [
+      {
+        part: "noun",
+        meaning: "Sulking; ill humor & pouting",
+        example: "Nagtatampo siya.",
+      },
+    ],
+    synonyms: [],
+    antonyms: [],
   });
   expect(
     fromWiktionary({
@@ -271,4 +291,111 @@ test("lines that look like a word and its meaning are suggested", () => {
 
 test("an empty reviewer has no cards", () => {
   expect(cardsOf(reviewer(null as unknown as object))).toEqual([]);
+});
+
+test("the common meaning comes first, with a second meaning and real synonyms and antonyms", () => {
+  // What the Free Dictionary and Datamuse answer for "surreal", cut short.
+  const free = [
+    {
+      phonetic: "/səˈɹiːl/",
+      meanings: [
+        {
+          partOfSpeech: "noun",
+          definitions: [{ definition: "Surreal number" }],
+        },
+        {
+          partOfSpeech: "adjective",
+          definitions: [
+            {
+              definition: "Resembling a dream: fantastic and incongruous",
+              example: "a surreal landscape",
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const muse = {
+    word: "surreal",
+    tags: ["adj", "n"],
+    defs: [
+      "adj\tResembling a dream: fantastic and incongruous. ",
+      "n\t(mathematics) surreal number ",
+    ],
+  };
+  const word = englishMeaning("surreal", free, muse, [
+    { word: "dreamlike", tags: ["adj", "f:0.5"] },
+    { word: "phantasmagoric", tags: ["adj", "f:0.01"] },
+    { word: "unreal", tags: ["adj", "f:4"] },
+    { word: "fantasy world", tags: ["n", "f:9"] },
+  ]);
+  expect(word).toMatchObject({
+    part: "adjective",
+    meaning: "Resembling a dream: fantastic and incongruous.",
+    example: "a surreal landscape",
+    senses: [
+      { part: "noun", meaning: "(mathematics) surreal number", example: "" },
+    ],
+    synonyms: ["unreal", "dreamlike"],
+    antonyms: [],
+  });
+
+  // Without Datamuse, a heading like "Surreal number" still never comes first.
+  expect(englishMeaning("surreal", free, null)).toMatchObject({
+    meaning: "Resembling a dream: fantastic and incongruous",
+    senses: [{ meaning: "Surreal number" }],
+  });
+});
+
+test("usage labels go, and antonyms keep Datamuse's order", () => {
+  const word = englishMeaning(
+    "happy",
+    null,
+    {
+      word: "happy",
+      defs: [
+        "adj\t(transitive or intransitive) Feeling joy. ",
+        "adj\tLucky. ",
+        "adj\tWilling. ",
+        "v\tTo become happy. ",
+      ],
+    },
+    [],
+    [{ word: "sad" }, { word: "distressed" }, { word: "unhappy" }],
+  );
+  expect(word?.meaning).toBe("Feeling joy.");
+  expect(word?.senses?.map((sense) => sense.meaning)).toEqual([
+    "Lucky.",
+    "To become happy.",
+  ]);
+  expect(word?.antonyms).toEqual(["sad", "distressed"]);
+});
+
+test("a rare first meaning can be swapped for another one, and the old one is kept", async () => {
+  const { withMain, orderSenses } = await import("./words");
+  const word = newWord("fast", {
+    lang: "English",
+    phonetic: "",
+    part: "adjective",
+    meaning: "Firm against attack.",
+    example: "",
+    senses: [{ part: "adjective", meaning: "Steadfast.", example: "" }],
+  });
+  const swapped = withMain(word, {
+    part: "adjective",
+    meaning: "Moving with great speed.",
+    example: "a fast car",
+  });
+  expect(swapped).toMatchObject({
+    meaning: "Moving with great speed.",
+    example: "a fast car",
+    senses: [{ meaning: "Firm against attack." }, { meaning: "Steadfast." }],
+  });
+  expect(
+    orderSenses([
+      { part: "adjective", meaning: "(dated) Firmly fixed.", example: "" },
+      { part: "adjective", meaning: "Quick.", example: "" },
+      { part: "adjective", meaning: "Quick.", example: "" },
+    ]).map((one) => one.meaning),
+  ).toEqual(["Quick.", "(dated) Firmly fixed."]);
 });

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { saveWord, wordListId } from "../lib/wordList";
-import { lookUp, newWord, type Lookup } from "../lib/words";
+import { changeWords, saveWord, wordListId } from "../lib/wordList";
+import {
+  lookUp,
+  newWord,
+  sameWord,
+  type Lookup,
+  type Word,
+} from "../lib/words";
 import { Sheet } from "./Sheet";
 import { bigButton, textField } from "./styles";
 import { WordCard } from "./WordCard";
@@ -18,6 +24,8 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
   const [term, setTerm] = useState("");
   const [result, setResult] = useState<Lookup | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  /** The word as saved, after any change made here. */
+  const [word, setWord] = useState<Word | null>(null);
   const asked = useRef(0);
 
   const find = async (word: string) => {
@@ -27,12 +35,16 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
     setTerm(clean);
     setResult(null);
     setSaved(null);
-    const lookup = await lookUp(clean).catch((): Lookup => ({ kind: "offline" }));
+    setWord(null);
+    const lookup = await lookUp(clean).catch((): Lookup => ({
+      kind: "offline",
+    }));
     if (ask !== asked.current) return;
     setResult(lookup);
     if (lookup.kind === "found") {
       const list = await wordListId();
       await saveWord(list, clean, lookup.meanings[0]);
+      setWord(newWord(clean, lookup.meanings[0]));
       setSaved(list);
     }
   };
@@ -67,7 +79,25 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
         <div role="status" aria-live="polite">
           {term && !result && <p className="text-sm">Looking up {term}…</p>}
           {result?.kind === "found" && (
-            <WordCard word={{ ...newWord(term, result.meanings[0]) }} saved={Boolean(saved)} />
+            <WordCard
+              word={word ?? newWord(term, result.meanings[0])}
+              saved={Boolean(saved)}
+              choices={result.meanings[0].choices}
+              onChange={
+                saved && word
+                  ? (changes) => {
+                      setWord({ ...word, ...changes });
+                      void changeWords(saved, (all) =>
+                        all.map((one) =>
+                          sameWord(one.term, word.term)
+                            ? { ...one, ...changes }
+                            : one,
+                        ),
+                      ).catch(console.error);
+                    }
+                  : undefined
+              }
+            />
           )}
           {result?.kind === "missing" && (
             <div className="text-sm">
@@ -93,15 +123,24 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
             </div>
           )}
           {result?.kind === "offline" && (
-            <p className="text-sm">No internet right now. Try again once you're online.</p>
+            <p className="text-sm">
+              No internet right now. Try again once you're online.
+            </p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={`${bigButton} bg-words text-on-type`}>
+          <button
+            type="submit"
+            className={`${bigButton} bg-words text-on-type`}
+          >
             Look up
           </button>
           {saved && (
-            <button type="button" onClick={() => onOpenList(saved)} className={`${bigButton} bg-surface`}>
+            <button
+              type="button"
+              onClick={() => onOpenList(saved)}
+              className={`${bigButton} bg-surface`}
+            >
               Open word list
             </button>
           )}

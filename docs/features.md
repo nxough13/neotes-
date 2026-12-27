@@ -260,3 +260,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Limits: 2 MB for one neote and 50 MB for one account (supabase/limits.sql). Settings says when one is reached; the neotes stay on the device.
 - Removing an account no longer tells other people's devices which rows were deleted (supabase/limits.sql).
 - The sign-in screen says to check the spam folder.
+
+## 1.22.0 (2026-12-27)
+
+- Word lookup keeps up to three meanings, the common one first: Datamuse gives the order, and old or rare meanings and headings like "Surreal number" go last. The Free Dictionary still adds the sound and examples.
+- Up to two synonyms and two antonyms, only ones the Free Dictionary or Datamuse give. Tagalog words (from Wiktionary) have none there.
+- If the main meaning is not the one you wanted, the word card has "Make main" on the other meanings and a "Not the meaning you wanted?" list of the rest.

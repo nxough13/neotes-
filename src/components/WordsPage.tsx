@@ -4,6 +4,7 @@ import { toTags } from "../lib/websites";
 import { changeWords, saveWord } from "../lib/wordList";
 import {
   lookUp,
+  savedFields,
   sameWord,
   wordsIn,
   type Lookup,
@@ -97,7 +98,7 @@ export function WordsPage(props: PageProps) {
             one.id !== word.id
               ? one
               : lookup.kind === "found"
-                ? { ...one, ...lookup.meanings[0] }
+                ? { ...one, ...savedFields(lookup.meanings[0]) }
                 : { ...one, lang: "English" as const },
           ),
         );
@@ -234,7 +235,17 @@ export function WordsPage(props: PageProps) {
 
           {shown && (
             <div className="mt-1">
-              <WordCard word={shown} saved>
+              <WordCard
+                word={shown}
+                saved
+                onChange={(changes) => edit(shown.id, changes)}
+                choices={
+                  result && sameWord(result.term, shown.term)
+                    ? result.meanings?.find((one) => one.lang === shown.lang)
+                        ?.choices
+                    : undefined
+                }
+              >
                 {result?.meanings &&
                   result.meanings.length > 1 &&
                   sameWord(result.term, shown.term) && (
@@ -245,7 +256,7 @@ export function WordsPage(props: PageProps) {
                           <button
                             key={meaning.lang}
                             type="button"
-                            onClick={() => edit(shown.id, meaning)}
+                            onClick={() => edit(shown.id, savedFields(meaning))}
                             className="text-left underline"
                           >
                             It's also {meaning.lang}:{" "}
