@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { appendCapture } from "./capture";
 import { linesOf } from "./captureTo";
 import { db, QUICK_ID, type Note, type Vault } from "./db";
@@ -27,6 +28,25 @@ export async function makeBackup(now = Date.now()): Promise<Backup> {
     notes: await db.notes.toArray(),
     vault: (await db.vault.get("vault")) ?? null,
   };
+}
+
+/**
+ * Saves a backup file: the laptop and phone apps ask where, the web app puts it in Downloads.
+ * Returns a line to show, or null when the person cancelled.
+ */
+export async function saveBackupFile(): Promise<string | null> {
+  const text = JSON.stringify(await makeBackup());
+  const name = backupName(new Date());
+  if (isTauri())
+    return (await invoke<boolean>("backup_save", { name, text }))
+      ? "Backup saved."
+      : null;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  link.download = `${name}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  return "Backup saved to your Downloads.";
 }
 
 const pad = (number: number) => String(number).padStart(2, "0");

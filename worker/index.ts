@@ -225,9 +225,12 @@ async function api(request: Request, env: Env, path: string) {
       );
     // The whole list of alerts still to come replaces the old one. Sent ones stay sent.
     await env.DB.batch([
-      env.DB.prepare("DELETE FROM alerts WHERE user_id = ? AND sent = 0").bind(
-        person,
-      ),
+      // A Private Account's reminders come locked; then the readable ones already sent go too.
+      env.DB.prepare(
+        input.locked === true
+          ? "DELETE FROM alerts WHERE user_id = ?"
+          : "DELETE FROM alerts WHERE user_id = ? AND sent = 0",
+      ).bind(person),
       ...alerts.map((one) =>
         env.DB.prepare(
           "INSERT OR IGNORE INTO alerts (user_id, key, at, title, body, sent) VALUES (?, ?, ?, ?, ?, 0)",
@@ -235,7 +238,10 @@ async function api(request: Request, env: Env, path: string) {
           person,
           text(one.key, 300),
           Math.round(one.at),
-          text(one.title, 200),
+          // A locked one is longer, and cutting it would make it unreadable.
+          one.title?.startsWith?.("enc1:")
+            ? text(one.title, 2000)
+            : text(one.title, 200),
           text(one.body, 300),
         ),
       ),

@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
-  backupName,
-  makeBackup,
+  saveBackupFile,
   planRestore,
   readBackup,
   restore,
@@ -42,21 +41,8 @@ export function BackupSettings() {
     setBusy(true);
     setMessage("");
     try {
-      const text = JSON.stringify(await makeBackup());
-      const name = backupName(new Date());
-      if (app) {
-        if (await invoke<boolean>("backup_save", { name, text }))
-          setMessage("Backup saved.");
-      } else {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(
-          new Blob([text], { type: "application/json" }),
-        );
-        link.download = `${name}.json`;
-        link.click();
-        URL.revokeObjectURL(link.href);
-        setMessage("Backup saved to your Downloads.");
-      }
+      const saved = await saveBackupFile();
+      if (saved) setMessage(saved);
     } catch (error) {
       console.error(error);
       setMessage("Could not save the backup.");

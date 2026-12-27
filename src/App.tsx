@@ -20,6 +20,7 @@ import {
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { AccountChoice } from "./components/AccountChoice";
 import { AccountEnded } from "./components/AccountEnded";
+import { PrivateAccountScreens } from "./components/PrivateAccount";
 import { PageCrash } from "./components/CrashScreen";
 import { EmptyPage } from "./components/EmptyPage";
 import { Home } from "./components/Home";
@@ -591,6 +592,7 @@ function Neotes({ notes, hidden }: NeotesProps) {
         />
         <WidgetOffer />
         {cloud.otherAccount && <AccountChoice {...cloud.otherAccount} />}
+        {!cloud.otherAccount && <PrivateAccountScreens />}
         {cloud.ended && !cloud.ended.seen && (
           <AccountEnded ended={cloud.ended} />
         )}

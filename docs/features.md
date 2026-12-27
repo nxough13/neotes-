@@ -272,3 +272,16 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Names, games and phrases the dictionary doesn't have get a short Wikipedia summary with a "Read more on Wikipedia" link. "Raiden Genshin" finds Raiden Shogun. Phrases the dictionary knows, like "ice cream", keep the dictionary meaning and offer the Wikipedia one with "It's also on Wikipedia".
 - A "Search on Google" button opens the browser with the word, big when nothing was found and small under a result. Nothing is sent to Google unless it is pressed.
 - Datamuse is gone (it needs a key from February 2027). The common meaning, synonyms and antonyms now come from the Free Dictionary alone, and "Did you mean" from Wiktionary's search. If one source fails, the others still answer.
+
+## 1.24.0 (2026-12-28, for testing; not on the website yet)
+
+- Private Account and Open Account. After signing in, a new account chooses. In a Private Account every synced neote (title, text, type, everything) is encrypted on the device before it is uploaded, so the developer can't read the online copy. In an Open Account only what's inside Passwords neotes is encrypted, as before. Friends who already sync are asked once, and sync works as before until they choose.
+- A Private Account has a recovery code (7 groups of 4), shown once, with Copy and Save as file, and checked by its last 4 characters.
+- A new device is approved from a device that already has the neotes: the new one shows 6 digits, they are typed on the old one. 3 wrong tries cancel it, and "This isn't me" cancels it too. The recovery code also opens a new device.
+- Without the code or a device, "Start fresh" deletes the locked online neotes (type DELETE, plus an email code) and keeps the account.
+- Settings, Sync shows the account type with Change, the approved devices, and "Get a new recovery code". Switching either way needs an email code, continues by itself after a restart, and shows its progress.
+- Reminders in a Private Account reach the phone encrypted; the phone opens them itself, or says "You have a reminder" if it can't.
+- AI help in a Private Account asks first, since its text passes through the Neotes server.
+- The admin dashboard shows each person's account type (Private, Open, Switching or Not chosen yet). It can't change it.
+- A device that holds an old key never uploads readable neotes on the server's word alone: it pauses and offers "Forget the old key".
+- Needs supabase/private-accounts.sql, run once. Until it is, the app syncs as before.

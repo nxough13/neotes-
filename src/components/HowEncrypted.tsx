@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import { usePrivate } from "../lib/privateAccount";
 import { scrambleExample } from "../lib/vault";
 
 const SAMPLE = "password";
@@ -7,6 +8,7 @@ const SAMPLE = "password";
 /** A small fold-out that shows how passwords are kept: scrambled, with a live example. */
 export function HowEncrypted({ synced }: { synced: boolean }) {
   const [open, setOpen] = useState(false);
+  const isPrivate = usePrivate().kind === "private";
   const [scrambled, setScrambled] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,9 +47,11 @@ export function HowEncrypted({ synced }: { synced: boolean }) {
             these passwords are gone.
           </li>
           <li>
-            {synced
-              ? "The neote's title is not encrypted."
-              : "The neote's title, how many accounts it has and their app logos are not encrypted."}
+            {synced && isPrivate
+              ? "In your Private Account the title is encrypted too, with the rest of the neote."
+              : synced
+                ? "The neote's title is not encrypted, unless you choose a Private Account under Settings, Sync."
+                : "The neote's title, how many accounts it has and their app logos are not encrypted."}
           </li>
         </ul>
       </div>

@@ -9,6 +9,7 @@ import {
   type Cloud,
 } from "../lib/cloud";
 import { SignOutChoice } from "./SignOutChoice";
+import { AccountType } from "./AccountType";
 import { endedText } from "./AccountEnded";
 import { isTauri } from "@tauri-apps/api/core";
 import { openWebsite } from "../lib/websites";
@@ -76,6 +77,7 @@ export function SyncSettings() {
               </span>
             </span>
           </label>
+          {cloud.enabled && <AccountType />}
           <button
             type="button"
             onClick={() => setAsking(true)}

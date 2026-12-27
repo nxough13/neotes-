@@ -76,6 +76,16 @@ type Data = {
 };
 
 /** The admin dashboard at /admin. What it may show and do is checked on the server. */
+/** The account type. Older servers, before private-accounts.sql, don't say. */
+const accountName = (account?: string) =>
+  ({
+    private: "Private",
+    open: "Open",
+    to_private: "Switching",
+    to_open: "Switching",
+    none: "Not chosen yet",
+  })[account ?? "none"] ?? "Not chosen yet";
+
 export function AdminPage() {
   const cloud = useCloud();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -294,6 +304,7 @@ export function AdminPage() {
                   <th className="px-4 py-2.5">Person</th>
                   <th className="px-3 py-2.5">Joined</th>
                   <th className="px-3 py-2.5">Last active</th>
+                  <th className="px-3 py-2.5">Account</th>
                   <th className="px-4 py-2.5">AI today</th>
                 </tr>
               </thead>
@@ -334,6 +345,9 @@ export function AdminPage() {
                         ago(person.last_active)
                       )}
                     </td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      {accountName(person.account)}
+                    </td>
                     <td className="px-4 py-2.5">
                       <AiBar used={ai(person)} perDay={perDay} />
                     </td>
@@ -370,6 +384,9 @@ export function AdminPage() {
                     ) : (
                       <>
                         <span className="block">{ago(person.last_active)}</span>
+                        <span className="block opacity-75">
+                          {accountName(person.account)}
+                        </span>
                         <span
                           className={`block ${ai(person) >= perDay ? "font-bold text-accent" : "opacity-75"}`}
                         >
@@ -422,6 +439,13 @@ export function AdminPage() {
               <dt className="opacity-75">Status</dt>
               <dd className="font-bold">
                 {open.deactivated ? "Deactivated" : "Active"}
+              </dd>
+              <dt className="opacity-75">Account</dt>
+              <dd>
+                {accountName(open.account)}
+                <span className="block opacity-75">
+                  Only the person can change this, from their own device.
+                </span>
               </dd>
               <dt className="opacity-75">Joined</dt>
               <dd>{longDate(open.joined)}</dd>

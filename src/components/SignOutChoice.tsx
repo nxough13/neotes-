@@ -4,6 +4,7 @@ import { useAi } from "../lib/ai";
 import { autoBackupCount } from "../lib/autoBackup";
 import { signOut, signOutAndRemove, signOutCheck } from "../lib/cloud";
 import { clearLeftovers } from "../lib/leftovers";
+import { usePrivate } from "../lib/privateAccount";
 
 const button =
   "min-h-10 rounded-button border-2 border-ink px-3 py-2 text-left font-bold disabled:opacity-50";
@@ -21,6 +22,7 @@ export function SignOutChoice({ onClose }: { onClose: () => void }) {
   const [backups, setBackups] = useState(0);
   const [alsoBackups, setAlsoBackups] = useState(false);
   const { own } = useAi();
+  const { held: privateHere } = usePrivate();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -115,8 +117,10 @@ export function SignOutChoice({ onClose }: { onClose: () => void }) {
             >
               {busy ? "One moment…" : "Remove from this device"}
               <span className="block font-normal">
-                Signing in again brings them back. For a phone or computer that
-                isn't yours.
+                {privateHere
+                  ? "To open them here again, you'll need your recovery code or another approved device, not only your email."
+                  : "Signing in again brings them back."}{" "}
+                For a phone or computer that isn't yours.
                 {own && " Your own AI key is removed too."}
               </span>
             </button>

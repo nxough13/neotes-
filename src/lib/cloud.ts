@@ -15,10 +15,20 @@ import {
   switchAccount,
   unsentCount,
   sync,
-  type Remote,
   type Row,
 } from "./sync";
 import { readableNotes } from "./readable";
+import { lockedRemote, CantOpen, type RawRemote } from "./privateSync";
+import {
+  alertKey,
+  checkAsking,
+  connectPrivate,
+  continueSwitch,
+  forgetPrivateState,
+  leaveDevice,
+  lookForRequests,
+  planSync,
+} from "./privateAccount";
 import { fetchInTime, isTooSlow } from "./fetchInTime";
 import { android, desktop } from "./platform";
 
@@ -109,8 +119,15 @@ const supabase = state.available
   : null;
 
 let session: Session | null = null;
+if (supabase)
+  connectPrivate({
+    supabase,
+    session: () => session,
+    syncNow: () => syncNow(),
+  });
 
-const remote: Remote = {
+/** The online copy as the server keeps it: neotes of a Private Account stay locked here. */
+const raw: RawRemote = {
   async changesAfter(rev) {
     const { data } = await supabase!
       .from("notes")
@@ -127,6 +144,15 @@ const remote: Remote = {
       .single()
       .throwOnError();
     return result as { saved: boolean; rev: number; data: Note | null };
+  },
+  async row(id) {
+    const { data } = await supabase!
+      .from("notes")
+      .select("id, rev, data")
+      .eq("id", id)
+      .maybeSingle()
+      .throwOnError();
+    return data as Row | null;
   },
 };
 
@@ -162,14 +188,25 @@ export async function syncNow() {
   set({ status: "syncing" });
   try {
     if (await accountEnded()) return;
-    await sync(remote, session.user.id);
+    const userId = session.user.id;
+    // A Private Account on a device without its key, or a new account that hasn't chosen yet,
+    // sends nothing. The screens in PrivateAccount.tsx say what to do.
+    const plan = await planSync(userId);
+    if (!plan.sync) {
+      set({ status: "idle", problem: null });
+      return;
+    }
+    await sync(lockedRemote(raw, plan), userId);
+    await continueSwitch(raw, plan);
     const lastSynced = Date.now();
     localStorage.setItem(LAST_KEY, String(lastSynced));
     set({ status: "synced", problem: null, lastSynced, otherAccount: null });
     // Reminders for phones. A problem here never makes the sync look failed.
     const { user, access_token } = session;
     void readableNotes()
-      .then((notes) => sendAlerts(notes, user.id, access_token))
+      .then(async (notes) =>
+        sendAlerts(notes, user.id, access_token, await alertKey(user.id)),
+      )
       .catch((error) => console.error("Could not send alerts", error));
   } catch (error) {
     // The internet may be fine again already, and nothing else would say so.
@@ -180,6 +217,13 @@ export async function syncNow() {
       )
     ) {
       await endAccount("deactivated");
+    } else if (error instanceof CantOpen) {
+      console.error("Could not open a neote", error);
+      set({
+        status: "error",
+        problem:
+          "A neote online can't be opened with this device's key, so nothing was changed. Your neotes here are safe.",
+      });
     } else if (error instanceof OtherAccount) {
       const { count, unsaved, maybeGone } = error;
       set({
@@ -272,6 +316,7 @@ function changeSession(next: Session | null) {
   const changedPerson = next?.user.id !== session?.user.id;
   session = next;
   if (!changedPerson) return;
+  forgetPrivateState();
   if (next) setPendingEmail(null);
   lastAccountCheck = 0;
   if (next) localStorage.removeItem(ENDED_KEY);
@@ -296,6 +341,20 @@ function changeSession(next: Session | null) {
         "postgres_changes",
         { event: "*", schema: "public", table: "notes" },
         () => syncSoon(300),
+      )
+      // A switch made on another device, or a new device asking to be approved.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "account_locks" },
+        () => syncSoon(300),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "device_requests" },
+        () => {
+          void checkAsking().catch(console.error);
+          void lookForRequests().catch(console.error);
+        },
       )
       .subscribe();
     syncSoon(0);
@@ -328,6 +387,7 @@ export function startCloud() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     syncSoon(0);
+    void lookForRequests().catch(console.error);
   });
   setInterval(() => syncSoon(0), CHECK_EVERY_MS);
 }
@@ -474,6 +534,8 @@ export async function signOutAndRemove(
     if (error instanceof OtherAccount) return error.unsaved;
     throw error;
   }
+  // A Private Account's key goes too: this device has to be approved again to open it.
+  if (session) await leaveDevice(session.user.id).catch(console.error);
   clearTimeout(timer);
   await endSession();
   return 0;
@@ -497,6 +559,8 @@ export type Person = {
   last_active: string | null;
   deactivated: boolean;
   admin: boolean;
+  /** none, open, private, to_private or to_open. Missing before private-accounts.sql. */
+  account?: string;
 };
 
 /** Whether the person signed in may open the admin page. The server decides. */

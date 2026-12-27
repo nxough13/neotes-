@@ -8,6 +8,7 @@ import {
   useAi,
 } from "../lib/ai";
 import { useCloud } from "../lib/cloud";
+import { usePrivate } from "../lib/privateAccount";
 
 const button =
   "rounded-button border-2 border-ink px-3 py-2 font-bold disabled:opacity-50";
@@ -18,6 +19,8 @@ const field =
 export function AiSettings() {
   const { on, left, own } = useAi();
   const cloud = useCloud();
+  const { held } = usePrivate();
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (on && cloud.email) void refreshLeft();
@@ -36,7 +39,7 @@ export function AiSettings() {
       <button
         type="button"
         aria-pressed={on}
-        onClick={() => setAiOn(!on)}
+        onClick={() => (!on && held ? setAsking(true) : setAiOn(!on))}
         className={`${button} ${on ? "bg-surface" : "bg-todo text-on-type"}`}
       >
         {on ? "Turn off" : "Turn on"}
@@ -51,6 +54,46 @@ export function AiSettings() {
           {left} of {AI_PER_DAY} uses left today. They start again at{" "}
           {resetTime()}.
         </p>
+      )}
+      {asking && (
+        <div
+          role="alertdialog"
+          aria-labelledby="ai-private-title"
+          className="mt-2 flex flex-col gap-2 rounded-button border-2 border-ink bg-paper p-3 text-sm"
+        >
+          <h4 id="ai-private-title" className="font-bold">
+            Turn on AI help?
+          </h4>
+          <p>
+            AI help isn't covered by the encryption. The text you use it on
+            passes through the Neotes server in readable form.
+          </p>
+          <ul className="list-disc pl-5">
+            <li>It's sent only when you use AI help</li>
+            <li>Sort also sends your neote titles</li>
+            <li>The Neotes server doesn't save it</li>
+            <li>What's inside Passwords neotes is never sent</li>
+          </ul>
+          <div className="flex gap-2 self-end">
+            <button
+              type="button"
+              onClick={() => setAsking(false)}
+              className={`${button} bg-surface`}
+            >
+              Not now
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAsking(false);
+                setAiOn(true);
+              }}
+              className={`${button} bg-todo text-on-type`}
+            >
+              Turn on
+            </button>
+          </div>
+        </div>
       )}
       {on && <OwnKeyForm />}
     </section>

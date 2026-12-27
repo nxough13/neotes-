@@ -4,6 +4,7 @@ import { addDays, dayKey, timeText } from "./dates";
 import { QUICK_ID, type Note } from "./db";
 import { findTasks } from "./planner";
 import { fireTime, reminderKey } from "./reminders";
+import { hideAlertId, lockAlert, type HeldKey } from "./lock";
 import { NOTIFY_BEFORE, scheduleIn, sessionsOn } from "./schedule";
 
 /** The public half of the push key. The private half is a secret on Cloudflare (worker/index.ts). */
@@ -74,6 +75,14 @@ export function upcomingAlerts(notes: Note[], now: Date): Alert[] {
   return alerts.sort((a, b) => a.at - b.at);
 }
 
+/** Only the time stays readable: the server needs it to send the reminder on time. */
+const lockedAlert = async (held: HeldKey, alert: Alert): Promise<Alert> => ({
+  key: await hideAlertId(held, alert.key),
+  at: alert.at,
+  title: await lockAlert(held, { title: alert.title, body: alert.body }),
+  body: "",
+});
+
 const call = (path: string, method: string, token: string, body: unknown) =>
   fetch(`${SERVER}/api/${path}`, {
     method,
@@ -89,11 +98,24 @@ const call = (path: string, method: string, token: string, body: unknown) =>
   });
 
 /** Sends the coming alerts when they changed since the last time. Runs after each sync, on every device. */
-export async function sendAlerts(notes: Note[], userId: string, token: string) {
+export async function sendAlerts(
+  notes: Note[],
+  userId: string,
+  token: string,
+  /** A Private Account's key: the server then gets the reminders locked, with hashed ids. */
+  held: HeldKey | null = null,
+) {
   const alerts = upcomingAlerts(notes, new Date());
-  const sent = `${userId}:${JSON.stringify(alerts)}`;
+  // A new lock sends them again, so no readable copy stays on the server.
+  const sent = `${userId}:${held?.keyId ?? ""}:${JSON.stringify(alerts)}`;
   if (localStorage.getItem(SENT_KEY) === sent) return;
-  await call("alerts", "PUT", token, { alerts });
+  await call("alerts", "PUT", token, {
+    alerts: held
+      ? await Promise.all(alerts.map((one) => lockedAlert(held, one)))
+      : alerts,
+    // Also deletes the ones already sent, which still hold readable text.
+    locked: Boolean(held),
+  });
   localStorage.setItem(SENT_KEY, sent);
 }
 
