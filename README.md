@@ -28,7 +28,7 @@ Notes are called **neotes** here.
 |---|---|
 | 🟨 **To-do and Grocery** | Checklists with sub-tasks, times, reminders and repeats |
 | 🟩 **Reviewer** | Highlight a word, then its meaning, and get flashcards and quizzes. Counts down to the exam |
-| 🟦 **Words** | English and Tagalog meanings, with a word list to study |
+| 🟦 **Words** | English and Tagalog meanings, short Wikipedia summaries for names and phrases, and a word list to study |
 | 🟧 **Schedule** | Weekly classes or shifts, with an alert 30 minutes before |
 | 🟪 **Notes, Prompts and Blank** | Plain pages, with formatting only when you want it |
 | 🔗 **Websites** | Saved links with a short description and tags |
@@ -49,7 +49,7 @@ There is also a desktop widget, an Android home screen widget, search, your own 
 - **When you sign in and sync,** your neotes are copied to an online database so your other devices can get them. Each account can only read its own. Synced neotes are not end-to-end encrypted, so whoever runs the database could technically read them.
 - **Passwords neotes are the exception.** They are encrypted on your device with your PIN (PBKDF2 and AES-GCM) before anything is saved or synced. "This device only" ones are never uploaded. A forgotten PIN can't be recovered.
 - **Reminders of signed-in people** for the next two weeks (their text and time) are also copied to the Neotes server, which sends them to phones that use the web app.
-- **Looking up a word** sends that word to the Free Dictionary, Datamuse and Wiktionary. **AI help** sends the text you use it on to the AI.
+- **Looking up a word** sends it to the Free Dictionary and Wiktionary, and to Wikipedia if it is a phrase or the dictionaries don't know it. Google gets it only if you press **Search on Google**. **AI help** sends the text you use it on to the AI.
 
 ## Built with
 
