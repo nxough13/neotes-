@@ -1,53 +1,122 @@
-# Neotes
+<div align="center">
 
-A better Notepad for the desktop: a small tile-and-notebook window docked to the corner of your screen, opened with a global hotkey, with to-dos, reminders, word lookup, study reviewers and prompt drafts.
+<img src="public/icon.svg" alt="Neotes logo" width="96" />
 
-Planning docs live in [`docs/`](docs/):
-- [features.md](docs/features.md): what Neotes does, by release
-- [plan.md](docs/plan.md): build phases
-- [tools.md](docs/tools.md): tech stack
-- [designs.md](docs/designs.md): chosen look (Tiles + Notebook)
+# N E O T E S
 
-## Run it
+### 📒 Open it here: <a href="https://neotes.neotes.workers.dev">https://neotes.neotes.workers.dev</a>
 
-Needs Node.js, Rust and the Microsoft C++ Build Tools (see [tools.md](docs/tools.md)).
+<img src="https://img.shields.io/badge/NOTES-FF6B4A?style=for-the-badge" alt="Notes" /> <img src="https://img.shields.io/badge/TO--DOS-111111?style=for-the-badge" alt="To-dos" /> <img src="https://img.shields.io/badge/REVIEWERS-FF6B4A?style=for-the-badge" alt="Reviewers" />
+
+<img src="https://img.shields.io/badge/Tauri_2-111111?style=flat-square&logo=tauri&logoColor=FFD43B" alt="Tauri 2" /> <img src="https://img.shields.io/badge/React_19-111111?style=flat-square&logo=react&logoColor=9CC9FF" alt="React 19" /> <img src="https://img.shields.io/badge/TypeScript-111111?style=flat-square&logo=typescript&logoColor=9CC9FF" alt="TypeScript" /> <img src="https://img.shields.io/badge/Vite-111111?style=flat-square&logo=vite&logoColor=C9B6FF" alt="Vite" /> <img src="https://img.shields.io/badge/Tailwind_CSS_4-111111?style=flat-square&logo=tailwindcss&logoColor=7FD6E6" alt="Tailwind CSS 4" /> <img src="https://img.shields.io/badge/Rust-111111?style=flat-square&logo=rust&logoColor=FFB86B" alt="Rust" /> <img src="https://img.shields.io/badge/Supabase-111111?style=flat-square&logo=supabase&logoColor=8CE0B8" alt="Supabase" /> <img src="https://img.shields.io/badge/Cloudflare-111111?style=flat-square&logo=cloudflare&logoColor=FF9C85" alt="Cloudflare" />
+
+<br />
+
+<img src="docs/readme/hero.png" alt="Neotes on a laptop in the dark theme and on a phone in the light theme, with sample neotes shown as colored tiles and an open Reviewer on ruled paper" width="100%" />
+
+</div>
+
+<br />
+
+A better Notepad for Windows, Android and the web. Home is a grid of colored tiles, one for each note. Open a tile and it becomes a notebook page with ruled paper and colored tabs. On the laptop it sits in a corner of the screen, and **Ctrl+Alt+Q** shows or hides it.
+
+Notes are called **neotes** here.
+
+## What it does
+
+| | |
+|---|---|
+| 🟨 **To-do and Grocery** | Checklists with sub-tasks, times, reminders and repeats |
+| 🟩 **Reviewer** | Highlight a word, then its meaning, and get flashcards and quizzes. Counts down to the exam |
+| 🟦 **Words** | English and Tagalog meanings, with a word list to study |
+| 🟧 **Schedule** | Weekly classes or shifts, with an alert 30 minutes before |
+| 🟪 **Notes, Prompts and Blank** | Plain pages, with formatting only when you want it |
+| 🔗 **Websites** | Saved links with a short description and tags |
+| 🔒 **Passwords** | Encrypted with your PIN. On this device only, or synced |
+| 📅 **Planner** | To-dos, classes and exams by day, week or month |
+| ⚡ **Quick capture** | **Ctrl+Alt+J** jots a thought from any app on the laptop |
+| ✨ **AI help** | Fix grammar, tidy up, make flashcards. Off until you turn it on |
+
+There is also a desktop widget, an Android home screen widget, search, your own templates, note history, backups, and dark and light themes.
+
+<div align="center">
+<img src="docs/readme/screens.png" alt="Four screens with sample neotes: a highlighted Reviewer, a flashcard, the Planner's day view and a weekly class schedule" width="100%" />
+</div>
+
+## Your data
+
+- **Signing in is optional.** Without it, your neotes stay on your device.
+- **When you sign in and sync,** your neotes are copied to an online database so your other devices can get them. Each account can only read its own. Synced neotes are not end-to-end encrypted, so whoever runs the database could technically read them.
+- **Passwords neotes are the exception.** They are encrypted on your device with your PIN (PBKDF2 and AES-GCM) before anything is saved or synced. "This device only" ones are never uploaded. A forgotten PIN can't be recovered.
+- **Reminders of signed-in people** for the next two weeks (their text and time) are also copied to the Neotes server, which sends them to phones that use the web app.
+- **Looking up a word** sends that word to the Free Dictionary, Datamuse and Wiktionary. **AI help** sends the text you use it on to the AI.
+
+## Built with
+
+| Part | Tools |
+|---|---|
+| Screens | React, TypeScript, Vite, Tailwind CSS, Motion, Tiptap, Lucide |
+| Windows and Android apps | Tauri 2 (Rust), and Kotlin for the Android widget |
+| Saved on the device | IndexedDB, through Dexie |
+| Sign-in and sync | Supabase |
+| Web app, phone reminders and AI help | Cloudflare Workers, D1 and Workers AI |
+
+## Run it yourself
+
+You need Node.js, Rust and the Microsoft C++ Build Tools (see [tools.md](docs/tools.md)).
 
 ```
+git clone https://github.com/nxough13/neotes-.git
+cd neotes-
 npm install
 npm run tauri dev
 ```
 
-The first run takes a few minutes; later runs take seconds. `npm run dev` shows only the screens in a browser, without the desktop window.
+The first run takes a few minutes. `npm run dev` shows only the screens, in a browser.
 
-- **Ctrl+Alt+Q** shows or hides Neotes, **Ctrl+Alt+W** switches between Widget (under other windows) and Floating (on top).
-- The icon near the clock has Open, Hide, Move to corner, Start with Windows and Quit.
-- "Start with Windows" works only in an installed build, so it is greyed out in `tauri dev`.
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests (`cargo test` in `src-tauri` runs the Rust ones) |
+| `npm run tauri build` | Makes the Windows installer in `src-tauri/target/release/bundle/nsis/` |
+| `npx tauri android build --apk --target aarch64` | Makes the Android app. Needs JDK 17, the Android SDK and NDK, and your own signing key |
+| `npm run deploy:web` | Puts the web app and its server on your Cloudflare account |
 
-## Install it
+Only one copy of the Windows app can run at a time, so quit the installed one before `tauri dev`. The two keep separate neotes.
 
-```
-npm run tauri build
-```
+<details>
+<summary><b>Set up your own sync</b></summary>
 
-This makes the installer in `src-tauri/target/release/bundle/nsis/`. Quit any running Neotes (also `tauri dev`) before opening the installed one, because only one can run at a time.
+<br />
 
-## Where notes are kept
+1. Make a Supabase project. In its SQL Editor, run `supabase/schema.sql`, `supabase/admin.sql`, `supabase/account-status.sql` and `supabase/limits.sql`, in that order.
+2. Add `http://127.0.0.1:43110` (the app) and `http://localhost:1420` (`npm run dev`) to its Redirect URLs.
+3. Put its URL and publishable key in `src/lib/cloudConfig.ts`, and in `wrangler.jsonc` for the web app's server.
+4. For sign-in codes, turn on custom SMTP in Supabase and paste `supabase/sign-in-email.html` into both the "Confirm sign up" and "Magic link or OTP" emails.
 
-Notes are stored on the laptop, inside the app's own web view (IndexedDB), and also online once you sign in under Settings > Sync. `npm run tauri dev` and the installed app keep **separate** notes, so notes written in one do not show in the other.
+Neotes are always saved on the device first. `src/lib/sync.ts` sends and fetches changes, and combines edits made on two devices.
 
-## Sync
+</details>
 
-Sync needs a Supabase project. Run `supabase/schema.sql`, `supabase/admin.sql`, `supabase/account-status.sql` and `supabase/limits.sql` in its SQL Editor, in that order, add `http://127.0.0.1:43110` (the app) and `http://localhost:1420` (`npm run dev`) to its Redirect URLs, and put its URL and publishable key in `src/lib/cloudConfig.ts`. Until then the Sync setting is hidden.
+<details>
+<summary><b>Where things are</b></summary>
 
-Sign-in codes need your own email sender: turn on custom SMTP in Supabase, then paste `supabase/sign-in-email.html` into both the "Confirm sign up" and "Magic link or OTP" emails. Without it, Supabase emails a one-time link, and only to members of the project.
+<br />
 
-Notes are always saved on the device first. `src/lib/sync.ts` sends and fetches changes and combines edits from two devices, `src/lib/cloud.ts` talks to Supabase, and `src-tauri/src/sign_in.rs` receives the sign-in link. Note history stays on each device.
+- `src/`: the screens. Colors, fonts and shapes are in `src/index.css`.
+- `src/lib/`: storage, sync, search, reminders, study, password encryption (`vault.ts`) and backups.
+- `src/editor/`: what the text editor can do beyond plain text.
+- `src-tauri/src/`: the Windows app: its window, tray icon, hotkeys, quick capture box and desktop widget.
+- `src-tauri/gen/android/`: the Android app and its home screen widget.
+- `worker/`: the server for phone reminders and AI help.
+- `supabase/`: the online database.
+- `docs/`: [features](docs/features.md), [plan](docs/plan.md), [tools](docs/tools.md) and [designs](docs/designs.md).
 
-Passwords neotes never leave the device. `src/lib/vault.ts` encrypts them with a random key (AES-GCM), and that key with the PIN (PBKDF2), so a forgotten PIN cannot be recovered. `src-tauri/src/clipboard.rs` keeps copied passwords out of the Windows clipboard history and clears them after 30 seconds. `src-tauri/src/website.rs` reads the name and icon of saved links.
+</details>
 
-## Where things are
+<br />
 
-- `src/`: the screens (React). Colors, fonts and shapes are in `src/index.css`.
-- `src-tauri/src/`: the desktop window (Rust). `panel.rs` is the window, `placement.rs` the docking maths, `tray.rs` the tray icon. Tests: `cargo test` in `src-tauri`.
-- `src/lib/`: storage and note history (`db.ts`), search, export, auto save (`autosave.ts`), templates, theme and open tabs. Tests: `npm test`.
-- `src/editor/`: what the text editor can do beyond plain text (checklists, reviewer lines).
+<div align="center">
+
+<img src="https://img.shields.io/badge/MADE_BY_NEO-FFD43B?style=for-the-badge" alt="Made by neo" />
+
+</div>
