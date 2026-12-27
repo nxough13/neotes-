@@ -41,3 +41,4 @@ keystore.properties
 
 # Neotes backups
 Neotes backup*.json
+Neotes auto backup*.json
