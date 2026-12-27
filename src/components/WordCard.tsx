@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { withMain, type Sense, type Word } from "../lib/words";
+import { openWebsite } from "../lib/websites";
 
 /** A looked-up word as an index card. */
 export function WordCard({
@@ -32,14 +33,20 @@ export function WordCard({
             {[word.phonetic, word.part].filter(Boolean).join(" · ")}
           </span>
         )}
-        {word.lang && (
-          <span
-            className={`ml-auto rounded-full border-[1.5px] border-ink px-1.5 text-[10px] font-bold text-on-type ${
-              word.lang === "Tagalog" ? "bg-todo" : "bg-words"
-            }`}
-          >
-            {word.lang.toUpperCase()}
+        {word.source === "wikipedia" ? (
+          <span className="ml-auto rounded-full border-[1.5px] border-ink bg-surface px-1.5 text-[10px] font-bold">
+            WIKIPEDIA
           </span>
+        ) : (
+          word.lang && (
+            <span
+              className={`ml-auto rounded-full border-[1.5px] border-ink px-1.5 text-[10px] font-bold text-on-type ${
+                word.lang === "Tagalog" ? "bg-todo" : "bg-words"
+              }`}
+            >
+              {word.lang.toUpperCase()}
+            </span>
+          )
         )}
       </div>
       {word.meaning ? (
@@ -58,6 +65,20 @@ export function WordCard({
         <p className="mt-1.5 text-[13px] italic opacity-80 wrap-anywhere">
           "{word.example}"
         </p>
+      )}
+      {word.link && (
+        <a
+          href={word.link}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            event.preventDefault();
+            void openWebsite(word.link!);
+          }}
+          className="mt-1.5 inline-block text-xs font-bold underline"
+        >
+          Read more on Wikipedia
+        </a>
       )}
       {senses.length > 0 && (
         <ol className="mt-2 flex flex-col gap-1.5 border-t border-dashed border-rule pt-2 text-sm leading-snug">

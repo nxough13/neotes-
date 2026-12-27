@@ -4,12 +4,15 @@ import {
   lookUp,
   newWord,
   sameWord,
+  savedFields,
+  sourceName,
   type Lookup,
   type Word,
 } from "../lib/words";
 import { Sheet } from "./Sheet";
 import { bigButton, textField } from "./styles";
 import { WordCard } from "./WordCard";
+import { GoogleButton } from "./GoogleButton";
 
 type Props = {
   /** The selected words when Ctrl+D was pressed. */
@@ -99,6 +102,45 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
               }
             />
           )}
+          {result?.kind === "found" &&
+            result.meanings.length > 1 &&
+            saved &&
+            word && (
+              <div className="mt-2 flex flex-col gap-1.5 text-xs">
+                {result.meanings
+                  .filter(
+                    (meaning) =>
+                      meaning.lang !== word.lang ||
+                      meaning.source !== word.source,
+                  )
+                  .map((meaning) => (
+                    <button
+                      key={`${meaning.lang}-${meaning.source ?? ""}`}
+                      type="button"
+                      onClick={() => {
+                        const changes = {
+                          ...savedFields(meaning),
+                          senses: meaning.senses ?? [],
+                        };
+                        setWord({ ...word, ...changes });
+                        void changeWords(saved, (all) =>
+                          all.map((one) =>
+                            sameWord(one.term, word.term)
+                              ? { ...one, ...changes }
+                              : one,
+                          ),
+                        ).catch(console.error);
+                      }}
+                      className="text-left underline"
+                    >
+                      It's also {sourceName(meaning)}:{" "}
+                      {meaning.meaning.slice(0, 80)}
+                      {meaning.meaning.length > 80 ? "…" : ""} Use this one
+                    </button>
+                  ))}
+              </div>
+            )}
+          {result?.kind === "found" && <GoogleButton term={term} small />}
           {result?.kind === "missing" && (
             <div className="text-sm">
               No meaning found for <b>{term}</b>.
@@ -122,6 +164,7 @@ export function LookupSheet({ start, onOpenList, onClose }: Props) {
               )}
             </div>
           )}
+          {result?.kind === "missing" && <GoogleButton term={term} />}
           {result?.kind === "offline" && (
             <p className="text-sm">
               No internet right now. Try again once you're online.

@@ -5,6 +5,7 @@ import { changeWords, saveWord } from "../lib/wordList";
 import {
   lookUp,
   savedFields,
+  sourceName,
   sameWord,
   wordsIn,
   type Lookup,
@@ -17,6 +18,7 @@ import { Study, type StudyMode } from "./Study";
 import { textField } from "./styles";
 import { TickBox } from "./TickBox";
 import { TitleInput } from "./TitleInput";
+import { GoogleButton } from "./GoogleButton";
 import { WordCard } from "./WordCard";
 import { useMiniGuide } from "../lib/guide";
 import { desktop } from "../lib/platform";
@@ -223,6 +225,7 @@ export function WordsPage(props: PageProps) {
                 >
                   Save it and write the meaning myself
                 </button>
+                <GoogleButton term={result.term} />
               </div>
             )}
             {result?.lookup.kind === "offline" && (
@@ -251,15 +254,19 @@ export function WordsPage(props: PageProps) {
                   sameWord(result.term, shown.term) && (
                     <div className="mt-2 flex flex-wrap gap-1.5 border-t border-dashed border-rule pt-2 text-xs">
                       {result.meanings
-                        .filter((meaning) => meaning.lang !== shown.lang)
+                        .filter(
+                          (meaning) =>
+                            meaning.lang !== shown.lang ||
+                            meaning.source !== shown.source,
+                        )
                         .map((meaning) => (
                           <button
-                            key={meaning.lang}
+                            key={`${meaning.lang}-${meaning.source ?? ""}`}
                             type="button"
                             onClick={() => edit(shown.id, savedFields(meaning))}
                             className="text-left underline"
                           >
-                            It's also {meaning.lang}:{" "}
+                            It's also {sourceName(meaning)}:{" "}
                             {meaning.meaning.slice(0, 70)}
                             {meaning.meaning.length > 70 ? "…" : ""} Use this
                             one
@@ -267,6 +274,7 @@ export function WordsPage(props: PageProps) {
                         ))}
                     </div>
                   )}
+                <GoogleButton term={shown.term} small />
               </WordCard>
               <WordTools
                 key={shown.id}

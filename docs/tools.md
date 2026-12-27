@@ -18,7 +18,7 @@ Everything here is free. Most of it is web app skills you already have; only the
 | Text editor | Tiptap | Plain text by default, formatting bar when wanted, checklists |
 | Icons | Lucide | Simple stroke icons |
 | Dates / reminders | chrono-node | Reads "tomorrow 6pm" into a date |
-| Dictionary (v2) | Free Dictionary API (English) + bundled Tagalog-English word list | Word lookup |
+| Dictionary (v2) | Free Dictionary API (English, with synonyms and antonyms), Wiktionary (Tagalog, spelling suggestions), Wikipedia (names and phrases) + bundled Tagalog-English word list | Word lookup; "Search on Google" only opens the browser |
 | AI (v3) | Google Gemini free tier, Groq as backup | Tidy up, fix grammar |
 | Code hosting | GitHub (private repo) | Saves your code and history |
 | Testing | Vitest + Playwright | Unit tests and click-through tests |

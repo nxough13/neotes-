@@ -266,3 +266,9 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - Word lookup keeps up to three meanings, the common one first: Datamuse gives the order, and old or rare meanings and headings like "Surreal number" go last. The Free Dictionary still adds the sound and examples.
 - Up to two synonyms and two antonyms, only ones the Free Dictionary or Datamuse give. Tagalog words (from Wiktionary) have none there.
 - If the main meaning is not the one you wanted, the word card has "Make main" on the other meanings and a "Not the meaning you wanted?" list of the rest.
+
+## 1.23.0 (2026-12-27)
+
+- Names, games and phrases the dictionary doesn't have get a short Wikipedia summary with a "Read more on Wikipedia" link. "Raiden Genshin" finds Raiden Shogun. Phrases the dictionary knows, like "ice cream", keep the dictionary meaning and offer the Wikipedia one with "It's also on Wikipedia".
+- A "Search on Google" button opens the browser with the word, big when nothing was found and small under a result. Nothing is sent to Google unless it is pressed.
+- Datamuse is gone (it needs a key from February 2027). The common meaning, synonyms and antonyms now come from the Free Dictionary alone, and "Did you mean" from Wiktionary's search. If one source fails, the others still answer.

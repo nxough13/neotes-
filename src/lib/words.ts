@@ -21,6 +21,10 @@ export type Word = {
   /** Up to two each, only ones a dictionary gives. */
   synonyms?: string[];
   antonyms?: string[];
+  /** Set when the meaning is a Wikipedia summary, for names, games, places and the like. */
+  source?: "wikipedia";
+  /** The Wikipedia page the summary came from. */
+  link?: string;
 };
 
 /** One meaning of a word. */
@@ -51,6 +55,8 @@ export type Meaning = Pick<
   | "senses"
   | "synonyms"
   | "antonyms"
+  | "source"
+  | "link"
 > & {
   lang: Language;
   /** Every meaning the dictionary has, the most common first, to pick another main one from. */
@@ -64,9 +70,14 @@ export type Lookup =
 
 const ENGLISH = "https://api.dictionaryapi.dev/api/v2/entries/en/";
 const WIKTIONARY = "https://en.wiktionary.org/api/rest_v1/page/definition/";
-const SUGGEST = "https://api.datamuse.com/sug?max=4&s=";
-/** Datamuse lists a word's meanings with the most common first, which the Free Dictionary does not. */
-const DATAMUSE = "https://api.datamuse.com/words?";
+/** Wiktionary's search, to suggest the word that was meant when one is misspelled. */
+const WIKTIONARY_SEARCH = "https://en.wiktionary.org/w/api.php?";
+const WIKIPEDIA_SEARCH = "https://en.wikipedia.org/w/api.php?";
+const WIKIPEDIA_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/";
+
+/** Opens Google in the browser. Nothing is sent to Google until the person presses the button. */
+export const googleUrl = (term: string) =>
+  `https://www.google.com/search?q=${encodeURIComponent(term.trim())}`;
 
 /** Dictionary text comes as HTML: keep the words only. */
 export function plainText(html: string): string {
@@ -111,19 +122,9 @@ type FreeDictionaryEntry = {
   }[];
 };
 
-/** A word from Datamuse: `defs` are "part\tmeaning", `tags` hold parts of speech and "f:" frequency. */
-type DatamuseWord = { word: string; tags?: string[]; defs?: string[] };
-
-const PARTS: Record<string, string> = {
-  n: "noun",
-  v: "verb",
-  adj: "adjective",
-  adv: "adverb",
-};
-
 /** "(transitive or intransitive)" and the like say how a word is used, not what it means. */
 const usageLabel =
-  /^\((?:\s|,|or|and|(?:un)?countable|(?:in)?transitive)+\)\s*/i;
+  /^\((?:\s|,|or|and|heading|(?:un)?countable|(?:in)?transitive)+\)\s*/i;
 
 const cleanMeaning = (text: string) =>
   capital(plainText(text).replace(usageLabel, "").trim());
@@ -156,6 +157,8 @@ export function orderSenses(all: Sense[]): Sense[] {
   const unique = all.filter(
     (sense, index) =>
       sense.meaning.length > 1 &&
+      // A label alone, such as "(of people)", heads meanings the dictionary left out.
+      !/^\([^)]*\)\.?$/.test(sense.meaning) &&
       all.findIndex((other) => sameText(other.meaning, sense.meaning)) ===
         index,
   );
@@ -196,8 +199,13 @@ export function withMain<
 /** What a lookup adds to a saved word: the meanings to choose from are not kept. */
 export function savedFields(meaning: Meaning): Omit<Meaning, "choices"> {
   const { choices: _, ...rest } = meaning;
-  return rest;
+  // Always set, so a dictionary meaning put over a Wikipedia one drops its link.
+  return { ...rest, source: rest.source, link: rest.link };
 }
+
+/** Which dictionary a meaning is from, for buttons like "It's also on Wikipedia". */
+export const sourceName = (meaning: Pick<Meaning, "lang" | "source">) =>
+  meaning.source === "wikipedia" ? "on Wikipedia" : meaning.lang;
 
 /**
  * Picks the meanings to keep from a list with the most common first: the first two, then the first
@@ -214,6 +222,34 @@ export function pickSenses(all: Sense[]): Sense[] {
 }
 
 /** Single words only, not the word itself, no repeats, at most two. */
+/**
+ * A part of speech's synonyms or antonyms, best first. The list runs A to Z for each meaning, so
+ * a word named for several meanings comes first, then the plain opposite ("unhappy" for "happy"),
+ * then shorter words, which tend to be the everyday ones. Words the dictionary ties to a meaning
+ * that is not shown are left out.
+ */
+export function rankRelated(
+  term: string,
+  list: string[],
+  elsewhere: string[] = [],
+) {
+  const count = new Map<string, number>();
+  for (const word of list) count.set(word, (count.get(word) ?? 0) + 1);
+  const opposite = (word: string) =>
+    ["un", "in", "im", "dis", "non"].some((prefix) => word === prefix + term);
+  return (
+    [...count.keys()]
+      // A word named for several meanings stays even if one of them is not shown.
+      .filter((word) => count.get(word)! > 1 || !elsewhere.includes(word))
+      .sort(
+        (a, b) =>
+          count.get(b)! - count.get(a)! ||
+          Number(opposite(b)) - Number(opposite(a)) ||
+          a.length - b.length,
+      )
+  );
+}
+
 const related = (term: string, ...lists: string[][]) => {
   const out: string[] = [];
   for (const word of lists.flat()) {
@@ -226,60 +262,70 @@ const related = (term: string, ...lists: string[][]) => {
   return out;
 };
 
-const frequency = (word: DatamuseWord) =>
-  Number(word.tags?.find((tag) => tag.startsWith("f:"))?.slice(2) ?? 0);
-
-/** What the dictionaries say about an English word. Null when neither knows it. */
+/**
+ * What the Free Dictionary says about an English word, or null when it does not know it.
+ *
+ * Its meanings come in the order of the word's history, not how often each is used, so: the part
+ * of speech with the most meanings goes first, and in it the meaning that has the part's first
+ * synonym (Wiktionary lists the main meaning's synonyms first). Old, rare and pointer meanings go last.
+ */
 export function englishMeaning(
   term: string,
   free: FreeDictionaryEntry[] | null,
-  muse: DatamuseWord | null = null,
-  museSynonyms: DatamuseWord[] = [],
-  museAntonyms: DatamuseWord[] = [],
 ): Meaning | null {
-  const freeSenses = (free ?? []).flatMap((entry) =>
-    (entry.meanings ?? []).flatMap((group) =>
-      (group.definitions ?? []).map((one) => ({
-        part: (group.partOfSpeech ?? "").toLowerCase(),
+  const groups = (free ?? [])
+    .flatMap((entry) => entry.meanings ?? [])
+    .map((group) => {
+      const part = (group.partOfSpeech ?? "").toLowerCase();
+      const senses = (group.definitions ?? []).map((one) => ({
+        part,
         meaning: cleanMeaning(one.definition ?? ""),
         example: plainText(one.example ?? ""),
         synonyms: one.synonyms ?? [],
         antonyms: one.antonyms ?? [],
-      })),
-    ),
-  );
-  // Datamuse's order puts the common meaning first; the Free Dictionary adds examples.
-  const museSenses: Sense[] = (
-    muse?.word === term ? (muse.defs ?? []) : []
-  ).map((def) => {
-    const [part, ...rest] = def.split("\t");
-    const meaning = cleanMeaning(rest.join(" "));
-    const example =
-      freeSenses.find((one) => sameText(one.meaning, meaning))?.example ?? "";
-    return { part: PARTS[part] ?? "", meaning, example };
-  });
-  const all = museSenses.length ? museSenses : freeSenses;
+      }));
+      // Wiktionary lists the main meaning's synonyms first. So when the first meaning has synonyms
+      // of its own and the list still starts with another meaning's (at least two of the first
+      // three one-word ones), that other meaning is the main one, as with "fast".
+      const leads = (group.synonyms ?? [])
+        .filter((one) => !one.includes(" "))
+        .slice(0, 3);
+      const fits = (sense: { synonyms: string[] }) =>
+        leads.filter((lead) => sense.synonyms.includes(lead)).length >= 2;
+      const main =
+        leads.length >= 2 && senses[0]?.synonyms.length && !fits(senses[0])
+          ? senses.findIndex(fits)
+          : -1;
+      if (main > 0) senses.unshift(...senses.splice(main, 1));
+      return {
+        part,
+        senses,
+        synonyms: group.synonyms ?? [],
+        antonyms: group.antonyms ?? [],
+      };
+    });
+  // The part of speech with many meanings early in the entry goes first: a part listed first with
+  // a single meaning, like the train in "fast", is seldom the common one.
+  const weight = (size: number, index: number) => size / (1 + 0.15 * index);
+  const sorted = groups
+    .map((group, index) => ({
+      group,
+      score: weight(group.senses.length, index),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .map((one) => one.group);
+  const all = sorted.flatMap((group) => group.senses);
   const senses = pickSenses(all);
   if (senses.length === 0) return null;
 
   const entry = free?.[0];
-  const groups = (free ?? []).flatMap((one) => one.meanings ?? []);
-  const kept = freeSenses.filter((one) =>
-    senses.some((sense) => sameText(sense.meaning, one.meaning)),
+  const kept = senses.map((sense) =>
+    all.find((one) => sameText(one.meaning, sense.meaning))!,
   );
-  const firstGroup = groups.find(
-    (group) => (group.partOfSpeech ?? "").toLowerCase() === senses[0].part,
+  const firstGroup = sorted.find((group) => group.part === senses[0].part);
+  const notShown = (firstGroup?.senses ?? []).filter(
+    (one) => !kept.includes(one),
   );
-  const samePart = (word: DatamuseWord) => {
-    const short = Object.keys(PARTS).find(
-      (key) => PARTS[key] === senses[0].part,
-    );
-    return (
-      !short ||
-      !word.tags?.some((tag) => PARTS[tag]) ||
-      Boolean(word.tags?.includes(short))
-    );
-  };
   const [first, ...more] = senses;
   return {
     lang: "English",
@@ -287,28 +333,129 @@ export function englishMeaning(
       entry?.phonetic ?? entry?.phonetics?.find((one) => one.text)?.text ?? "",
     part: first.part,
     meaning: first.meaning,
-    example: first.example || (kept.find((one) => one.example)?.example ?? ""),
-    senses: more,
+    example: first.example,
+    senses: more.map(onlySense),
     choices: orderSenses(all).slice(0, MOST_CHOICES).map(onlySense),
-    // The Free Dictionary ties synonyms to a meaning. Datamuse's come in A to Z order, so the
-    // most used ones of the same part of speech go first.
+    // The main meaning's own, then the main part of speech's, then the other meanings shown.
     synonyms: related(
       term,
+      kept[0].synonyms,
+      rankRelated(
+        term,
+        firstGroup?.synonyms ?? [],
+        notShown.flatMap((one) => one.synonyms),
+      ),
       kept.flatMap((one) => one.synonyms),
-      firstGroup?.synonyms ?? [],
-      museSynonyms
-        .filter(samePart)
-        .sort((a, b) => frequency(b) - frequency(a))
-        .map((one) => one.word),
     ),
-    // Datamuse orders antonyms by how well they fit, so they go first.
     antonyms: related(
       term,
-      museAntonyms.map((one) => one.word),
+      kept[0].antonyms,
+      rankRelated(
+        term,
+        firstGroup?.antonyms ?? [],
+        notShown.flatMap((one) => one.antonyms),
+      ),
       kept.flatMap((one) => one.antonyms),
-      firstGroup?.antonyms ?? [],
     ),
   };
+}
+
+type WikipediaSummary = {
+  type?: string;
+  title?: string;
+  description?: string;
+  extract?: string;
+  content_urls?: { desktop?: { page?: string } };
+};
+
+/** The first sentence or two of a Wikipedia summary. */
+export function fromWikipedia(page: WikipediaSummary): Meaning | null {
+  if (page.type === "disambiguation" || !page.extract) return null;
+  const sentences = page.extract.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [
+    page.extract,
+  ];
+  // Two sentences at most, and short ones.
+  let meaning = "";
+  for (const sentence of sentences.slice(0, 2)) {
+    if (meaning && (meaning + sentence).length > 320) break;
+    meaning += sentence;
+  }
+  return {
+    lang: "English",
+    source: "wikipedia",
+    phonetic: "",
+    part: page.description ?? "",
+    meaning: meaning.trim(),
+    example: "",
+    link: page.content_urls?.desktop?.page ?? "",
+    senses: [],
+    synonyms: [],
+    antonyms: [],
+  };
+}
+
+/** Wikipedia asks apps to say who they are. Nothing about the person is in it. */
+const WIKI_HEADERS = { "Api-User-Agent": "Neotes notes app" };
+
+/** Finds the Wikipedia page that best fits a name or phrase, such as "Raiden Genshin". */
+async function lookUpWikipedia(
+  phrase: string,
+  signal?: AbortSignal,
+): Promise<Meaning | null> {
+  const query = new URLSearchParams({
+    action: "query",
+    list: "search",
+    srsearch: phrase,
+    srlimit: "3",
+    srprop: "",
+    format: "json",
+    origin: "*",
+  });
+  const found = (await getJson(
+    WIKIPEDIA_SEARCH + query,
+    signal,
+    WIKI_HEADERS,
+  )) as {
+    query?: { search?: { title: string }[] };
+  } | null;
+  for (const { title } of found?.query?.search ?? []) {
+    const page = await getJson(
+      WIKIPEDIA_SUMMARY + encodeURIComponent(title.replace(/ /g, "_")),
+      signal,
+      WIKI_HEADERS,
+    );
+    const meaning = page ? fromWikipedia(page as WikipediaSummary) : null;
+    if (meaning) return meaning;
+  }
+  return null;
+}
+
+/** Words spelled like `word`, from Wiktionary, for "Did you mean". */
+async function suggestionsFor(
+  word: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const query = new URLSearchParams({
+    action: "query",
+    list: "search",
+    srsearch: `intitle:${word}~`,
+    srnamespace: "0",
+    srlimit: "8",
+    srprop: "",
+    format: "json",
+    origin: "*",
+  });
+  const found = (await getJson(
+    WIKTIONARY_SEARCH + query,
+    signal,
+    WIKI_HEADERS,
+  )) as {
+    query?: { search?: { title: string }[] };
+  } | null;
+  return (found?.query?.search ?? [])
+    .map((one) => one.title)
+    .filter((one) => /^[a-z][a-z'-]*$/.test(one) && one !== word)
+    .slice(0, 3);
 }
 
 type WiktionaryEntry = {
@@ -349,70 +496,67 @@ export function fromWiktionary(
 async function getJson(
   url: string,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<unknown | null> {
   const response = await fetch(url, {
     signal,
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", ...headers },
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${response.status}`);
   return response.json();
 }
 
-/**
- * Asks the Free Dictionary and Datamuse together. Fails only when none of them answers, which
- * most likely means no internet.
- */
+/** Fails when the Free Dictionary does not answer, which most likely means no internet. */
 async function lookUpEnglish(word: string, signal?: AbortSignal) {
-  const path = encodeURIComponent(word);
-  const asks = await Promise.allSettled([
-    getJson(ENGLISH + path, signal),
-    getJson(`${DATAMUSE}sp=${path}&md=dp&max=1`, signal),
-    getJson(`${DATAMUSE}rel_syn=${path}&md=pf&max=100`, signal),
-    getJson(`${DATAMUSE}rel_ant=${path}&max=20`, signal),
-  ]);
-  if (asks.slice(0, 2).every((ask) => ask.status === "rejected"))
-    throw (asks[0] as PromiseRejectedResult).reason;
-  const [free, muse, synonyms, antonyms] = asks.map((ask) =>
-    ask.status === "fulfilled" ? ask.value : null,
-  );
+  const data = await getJson(ENGLISH + encodeURIComponent(word), signal);
   return englishMeaning(
     word,
-    Array.isArray(free) ? (free as FreeDictionaryEntry[]) : null,
-    Array.isArray(muse) ? ((muse as DatamuseWord[])[0] ?? null) : null,
-    Array.isArray(synonyms) ? (synonyms as DatamuseWord[]) : [],
-    Array.isArray(antonyms) ? (antonyms as DatamuseWord[]) : [],
+    Array.isArray(data) ? (data as FreeDictionaryEntry[]) : null,
   );
 }
 
-/** Looks a word up in English and Tagalog at once. Tagalog comes first when both are found. */
+const answer = <T>(result: PromiseSettledResult<T | null>) =>
+  result.status === "fulfilled" && result.value ? [result.value] : [];
+
+/**
+ * Looks a word up in English and Tagalog at once; Tagalog comes first when both are found.
+ * Wikipedia is asked too for a phrase of several words, and for one word no dictionary knows, so
+ * names like "Raiden Genshin" get a short summary.
+ */
 export async function lookUp(
   term: string,
   signal?: AbortSignal,
 ): Promise<Lookup> {
-  const word = term.trim().toLowerCase();
-  const path = encodeURIComponent(word);
-  const [english, tagalog] = await Promise.allSettled([
+  const phrase = term.trim().replace(/\s+/g, " ");
+  const word = phrase.toLowerCase();
+  const several = word.includes(" ");
+  const [english, tagalog, wiki] = await Promise.allSettled([
     lookUpEnglish(word, signal),
-    getJson(WIKTIONARY + path, signal).then((data) =>
+    getJson(WIKTIONARY + encodeURIComponent(word), signal).then((data) =>
       data ? fromWiktionary(data as Record<string, WiktionaryEntry[]>) : null,
     ),
+    several ? lookUpWikipedia(phrase, signal) : Promise.resolve(null),
   ]);
-  const meanings = [tagalog, english].flatMap((result) =>
-    result.status === "fulfilled" && result.value ? [result.value] : [],
-  );
+  const meanings = [...answer(tagalog), ...answer(english)];
+  let wikipedia = wiki;
+  if (!several && meanings.length === 0) {
+    [wikipedia] = await Promise.allSettled([lookUpWikipedia(phrase, signal)]);
+  }
+  meanings.push(...answer(wikipedia));
   if (meanings.length > 0) return { kind: "found", meanings };
-  // Both failed to answer at all: most likely no internet.
-  if (english.status === "rejected" && tagalog.status === "rejected")
+  // Nothing answered at all: most likely no internet.
+  if (
+    [english, tagalog, wikipedia].every(
+      (result) => result.status === "rejected",
+    )
+  )
     return { kind: "offline" };
   try {
-    const found = ((await getJson(SUGGEST + path, signal)) ?? []) as {
-      word: string;
-    }[];
-    const suggestions = found
-      .map((one) => one.word)
-      .filter((one) => one !== word && !one.includes(" "));
-    return { kind: "missing", suggestions: suggestions.slice(0, 3) };
+    return {
+      kind: "missing",
+      suggestions: several ? [] : await suggestionsFor(word, signal),
+    };
   } catch {
     return { kind: "missing", suggestions: [] };
   }
@@ -429,6 +573,7 @@ export const newWord = (term: string, meaning: Meaning | null): Word => ({
   senses: meaning?.senses ?? [],
   synonyms: meaning?.synonyms ?? [],
   antonyms: meaning?.antonyms ?? [],
+  ...(meaning?.source ? { source: meaning.source, link: meaning.link } : {}),
   tags: [],
   learned: false,
   addedAt: Date.now(),

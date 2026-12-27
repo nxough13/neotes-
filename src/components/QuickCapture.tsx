@@ -180,11 +180,18 @@ export function QuickCapture() {
             ) : (
               <>
                 {lookup.meanings.map((meaning) => (
-                  <div key={meaning.lang} className="mb-2">
+                  <div
+                    key={`${meaning.lang}-${meaning.source ?? ""}`}
+                    className="mb-2"
+                  >
                     <p className="font-display font-bold">
                       {result.term}{" "}
                       <span className="font-sans text-xs font-normal opacity-70">
-                        {[meaning.lang, meaning.part, meaning.phonetic]
+                        {[
+                          meaning.source ? "Wikipedia" : meaning.lang,
+                          meaning.part,
+                          meaning.phonetic,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

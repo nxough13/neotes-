@@ -293,9 +293,9 @@ test("an empty reviewer has no cards", () => {
   expect(cardsOf(reviewer(null as unknown as object))).toEqual([]);
 });
 
-test("the common meaning comes first, with a second meaning and real synonyms and antonyms", () => {
-  // What the Free Dictionary and Datamuse answer for "surreal", cut short.
-  const free = [
+test("the common meaning comes first, with a second meaning and real synonyms and antonyms", async () => {
+  // What the Free Dictionary answers for "surreal", cut short.
+  const surreal = englishMeaning("surreal", [
     {
       phonetic: "/səˈɹiːl/",
       meanings: [
@@ -314,61 +314,118 @@ test("the common meaning comes first, with a second meaning and real synonyms an
         },
       ],
     },
-  ];
-  const muse = {
-    word: "surreal",
-    tags: ["adj", "n"],
-    defs: [
-      "adj\tResembling a dream: fantastic and incongruous. ",
-      "n\t(mathematics) surreal number ",
-    ],
-  };
-  const word = englishMeaning("surreal", free, muse, [
-    { word: "dreamlike", tags: ["adj", "f:0.5"] },
-    { word: "phantasmagoric", tags: ["adj", "f:0.01"] },
-    { word: "unreal", tags: ["adj", "f:4"] },
-    { word: "fantasy world", tags: ["n", "f:9"] },
   ]);
-  expect(word).toMatchObject({
+  expect(surreal).toMatchObject({
     part: "adjective",
-    meaning: "Resembling a dream: fantastic and incongruous.",
-    example: "a surreal landscape",
-    senses: [
-      { part: "noun", meaning: "(mathematics) surreal number", example: "" },
-    ],
-    synonyms: ["unreal", "dreamlike"],
-    antonyms: [],
-  });
-
-  // Without Datamuse, a heading like "Surreal number" still never comes first.
-  expect(englishMeaning("surreal", free, null)).toMatchObject({
     meaning: "Resembling a dream: fantastic and incongruous",
-    senses: [{ meaning: "Surreal number" }],
+    example: "a surreal landscape",
+    senses: [{ part: "noun", meaning: "Surreal number" }],
   });
-});
 
-test("usage labels go, and antonyms keep Datamuse's order", () => {
-  const word = englishMeaning(
-    "happy",
-    null,
+  // "fast": the adjective has the most meanings, and its first synonym, "quick", points to the
+  // main one; the old meanings and the lone noun come after.
+  const fast = englishMeaning("fast", [
     {
-      word: "happy",
-      defs: [
-        "adj\t(transitive or intransitive) Feeling joy. ",
-        "adj\tLucky. ",
-        "adj\tWilling. ",
-        "v\tTo become happy. ",
+      meanings: [
+        {
+          partOfSpeech: "noun",
+          synonyms: ["express"],
+          definitions: [
+            {
+              definition: "A train that calls at only some stations.",
+              synonyms: ["express"],
+            },
+          ],
+        },
+        {
+          partOfSpeech: "adjective",
+          synonyms: ["quick", "rapid", "speedy"],
+          antonyms: ["slow", "behind"],
+          definitions: [
+            {
+              definition: "Firmly or securely fixed in place; stable.",
+              synonyms: ["firm"],
+              antonyms: ["loose"],
+            },
+            { definition: "(of people) Steadfast, with unwavering feeling." },
+            {
+              definition:
+                "Moving with great speed, or capable of doing so; swift, rapid.",
+              synonyms: ["quick", "rapid", "speedy"],
+            },
+          ],
+        },
       ],
     },
-    [],
-    [{ word: "sad" }, { word: "distressed" }, { word: "unhappy" }],
-  );
-  expect(word?.meaning).toBe("Feeling joy.");
-  expect(word?.senses?.map((sense) => sense.meaning)).toEqual([
-    "Lucky.",
-    "To become happy.",
   ]);
-  expect(word?.antonyms).toEqual(["sad", "distressed"]);
+  expect(fast).toMatchObject({
+    part: "adjective",
+    meaning: "Moving with great speed, or capable of doing so; swift, rapid.",
+    synonyms: ["quick", "rapid"],
+  });
+  expect(fast?.senses?.map((one) => one.meaning)).toEqual([
+    "Firmly or securely fixed in place; stable.",
+    "A train that calls at only some stations.",
+  ]);
+  // The main meaning has no antonyms of its own, so the adjective's come first, shortest first;
+  // "loose" belongs to another meaning and comes last.
+  expect(fast?.antonyms).toEqual(["slow", "behind"]);
+  const { rankRelated } = await import("./words");
+  expect(
+    rankRelated("happy", [
+      "inappropriate",
+      "inapt",
+      "blue",
+      "sad",
+      "unhappy",
+      "miserable",
+    ]),
+  ).toEqual(["unhappy", "sad", "blue", "inapt", "miserable", "inappropriate"]);
+  expect(
+    rankRelated("strong", ["fragile", "weak", "regular", "weak"], ["regular"]),
+  ).toEqual(["weak", "fragile"]);
+});
+
+test("usage labels go from meanings", () => {
+  const word = englishMeaning("happy", [
+    {
+      meanings: [
+        {
+          partOfSpeech: "adjective",
+          definitions: [
+            { definition: "(transitive or intransitive) Feeling joy." },
+            { definition: "Lucky." },
+          ],
+        },
+      ],
+    },
+  ]);
+  expect(word?.meaning).toBe("Feeling joy.");
+  expect(word?.senses?.map((sense) => sense.meaning)).toEqual(["Lucky."]);
+});
+
+test("a Wikipedia summary keeps a sentence or two and a link, and skips pages that list several meanings", async () => {
+  const { fromWikipedia } = await import("./words");
+  expect(
+    fromWikipedia({
+      type: "standard",
+      description: "Fictional character in a video game",
+      extract:
+        "The Raiden Shogun is a character from Genshin Impact, a 2020 action role-playing gacha game developed by miHoYo. Added in a 2021 update for the game, she was initially a boss enemy. In all appearances the character is voiced by many people across several languages and regions.",
+      content_urls: {
+        desktop: { page: "https://en.wikipedia.org/wiki/Raiden_Shogun" },
+      },
+    }),
+  ).toMatchObject({
+    source: "wikipedia",
+    part: "Fictional character in a video game",
+    meaning:
+      "The Raiden Shogun is a character from Genshin Impact, a 2020 action role-playing gacha game developed by miHoYo. Added in a 2021 update for the game, she was initially a boss enemy.",
+    link: "https://en.wikipedia.org/wiki/Raiden_Shogun",
+  });
+  expect(
+    fromWikipedia({ type: "disambiguation", extract: "Raiden may refer to:" }),
+  ).toBeNull();
 });
 
 test("a rare first meaning can be swapped for another one, and the old one is kept", async () => {
