@@ -273,7 +273,7 @@ Free Tagalog dictionary sources are limited. Built with Wiktionary for now (onli
 - A "Search on Google" button opens the browser with the word, big when nothing was found and small under a result. Nothing is sent to Google unless it is pressed.
 - Datamuse is gone (it needs a key from February 2027). The common meaning, synonyms and antonyms now come from the Free Dictionary alone, and "Did you mean" from Wiktionary's search. If one source fails, the others still answer.
 
-## 1.24.0 (2026-12-28, for testing; not on the website yet)
+## 1.24.0 (2026-12-28)
 
 - Private Account and Open Account. After signing in, a new account chooses. In a Private Account every synced neote (title, text, type, everything) is encrypted on the device before it is uploaded, so the developer can't read the online copy. In an Open Account only what's inside Passwords neotes is encrypted, as before. Friends who already sync are asked once, and sync works as before until they choose.
 - A Private Account has a recovery code (7 groups of 4), shown once, with Copy and Save as file, and checked by its last 4 characters.
