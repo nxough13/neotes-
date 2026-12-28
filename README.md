@@ -46,10 +46,34 @@ There is also a desktop widget, an Android home screen widget, search, your own 
 ## Your data
 
 - **Signing in is optional.** Without it, your neotes stay on your device.
-- **When you sign in and sync,** your neotes are copied to an online database so your other devices can get them. Each account can only read its own. Synced neotes are not end-to-end encrypted, so whoever runs the database could technically read them.
-- **Passwords neotes are the exception.** They are encrypted on your device with your PIN (PBKDF2 and AES-GCM) before anything is saved or synced. "This device only" ones are never uploaded. A forgotten PIN can't be recovered.
-- **Reminders of signed-in people** for the next two weeks (their text and time) are also copied to the Neotes server, which sends them to phones that use the web app.
-- **Looking up a word** sends it to the Free Dictionary and Wiktionary, and to Wikipedia if it is a phrase or the dictionaries don't know it. Google gets it only if you press **Search on Google**. **AI help** sends the text you use it on to the AI.
+- **When you sign in and sync,** your neotes are copied to an online database so your other devices can get them. Each account can only read its own. You choose the account type, and can change it later in Settings:
+
+| | Private Account | Open Account |
+|---|---|---|
+| **Synced neotes** | Encrypted on your device before upload, titles included | Stored readable, except what's inside Passwords neotes |
+| **Can the developer read the online copy?** | No | Yes, apart from what's inside Passwords neotes |
+| **Opening them on a new device** | Approve it from a device you already use, or type your recovery code | Sign in with your email |
+| **Reminder text on the server** | Encrypted. The time stays readable, so it can be sent on time | Readable |
+
+> [!WARNING]
+> **Keep your recovery code safe.** If you lose it and all your approved devices, nobody can open the online neotes of a Private Account, not even the developer. Only a backup file can help.
+>
+> Update Neotes on all your devices before choosing Private. Version 1.23.0 and older stop syncing with a Private Account.
+
+The same made-up neote in the database, first in an Open Account, then in a Private Account (cut to its first 200 characters). "Encrypted" is just the title it was given.
+
+**Open Account: readable**
+
+<img src="docs/readme/open-account.png" alt="Database row of an Open Account: the title Encrypted and the text Text text text can be read" width="100%" />
+
+**Private Account: scrambled**
+
+<img src="docs/readme/private-account.png" alt="The same row in a Private Account: only scrambled characters" width="100%" />
+
+- **What a Private Account doesn't hide:** your email and name, the account type, the kind of each approved device, how many neotes you have, their sizes, when they change, and reminder times. Neotes on your own device and in backup files are not encrypted.
+- **Passwords neotes** are encrypted on your device with your PIN (PBKDF2 and AES-GCM) in both account types. "This device only" ones are never uploaded. A forgotten PIN can't be recovered.
+- **Reminders of signed-in people** for the next two weeks are also copied to the Neotes server, which sends them to phones that use the web app.
+- **Looking up a word** sends it to the Free Dictionary and Wiktionary, and to Wikipedia if it is a phrase or the dictionaries don't know it. Google gets it only if you press **Search on Google**. **AI help** sends the text you use it on to the AI, through the Neotes server. A Private Account's encryption doesn't cover it.
 
 ## Built with
 
